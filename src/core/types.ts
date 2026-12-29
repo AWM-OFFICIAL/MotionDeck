@@ -137,7 +137,8 @@ export type EntrancePreset =
   | 'pop'
   | 'blurIn'
   | 'floatIn'
-  | 'reveal';
+  | 'reveal'
+  | 'tiltIn';
 
 export type ExitPreset =
   | 'none'
@@ -164,7 +165,8 @@ export type IdlePreset =
   | 'breathe'
   | 'glow'
   | 'shake'
-  | 'highlight';
+  | 'highlight'
+  | 'tiltFloat';
 
 export type MovementFeel = 'smooth' | 'snappy' | 'cinematic' | 'elastic';
 
@@ -224,8 +226,8 @@ export interface CameraSpec {
 
 /* -------------------------------------------------------------------- cursor */
 
-export type CursorStyle = 'hidden' | 'standard' | 'highlight' | 'softCircle' | 'dot';
-export type ClickEffect = 'none' | 'ripple' | 'pulse' | 'ring' | 'shockwave' | 'highlight';
+export type CursorStyle = 'hidden' | 'standard' | 'pointer' | 'highlight' | 'softCircle' | 'dot';
+export type ClickEffect = 'none' | 'ripple' | 'pulse' | 'ring' | 'shockwave' | 'burst' | 'highlight';
 
 export interface CursorSpec {
   style: CursorStyle;
@@ -287,6 +289,26 @@ export interface GlowSpec {
 
 export type MotionBlurLevel = 'off' | 'low' | 'medium' | 'high';
 
+export type BlendMode = 'normal' | 'screen' | 'multiply' | 'overlay' | 'lighten' | 'darken';
+
+export type MaskShape = 'none' | 'circle' | 'pill' | 'arch' | 'diamond';
+
+/** 2.5D hero perspective tilt, in degrees (-35 to 35). */
+export interface TiltSpec {
+  x: number;
+  y: number;
+}
+
+/** Simple After Effects-style colour & focus adjustments. */
+export interface LayerEffects {
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  blur: number;
+  vignette: number;
+  look?: string;
+}
+
 /* -------------------------------------------------------------------- layers */
 
 export interface BaseLayer {
@@ -314,6 +336,10 @@ export interface BaseLayer {
   border?: BorderSpec;
   glow?: GlowSpec;
   motionBlur?: MotionBlurLevel;
+  tilt?: TiltSpec;
+  blendMode?: BlendMode;
+  mask?: MaskShape;
+  effects?: LayerEffects;
 }
 
 /** Non-destructive Android / mobile app-screen isolation metadata. */
@@ -323,6 +349,7 @@ export type AppScreenCropMode =
   | 'none'
   | 'androidPortrait'
   | 'androidCompact'
+  | 'websiteWide'
   | 'detected'
   | 'custom';
 
@@ -473,7 +500,9 @@ export type CalloutKind =
   | 'highlight'
   | 'spotlight'
   | 'number'
-  | 'label';
+  | 'label'
+  | 'clickRipple'
+  | 'cursorClick';
 
 export interface CalloutLayer extends BaseLayer {
   type: 'callout';
@@ -564,6 +593,7 @@ export interface ProjectSummary {
 /* ----------------------------------------------------------------- templates */
 
 export type TemplateCategory =
+  | 'website'
   | 'appDemo'
   | 'social'
   | 'showcase'

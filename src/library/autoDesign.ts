@@ -189,6 +189,40 @@ export const COMPOSITION_PRESETS: CompositionPreset[] = [
     },
   },
   {
+    id: 'website-light',
+    name: 'Website Light',
+    description: 'Clean light browser frame on a soft studio canvas with hand cursor ripples.',
+    apply: (layer) => {
+      const l = clone(layer);
+      l.frame = { kind: 'browser', url: l.frame.url ?? 'yourwebsite.com' };
+      l.cornerRadius = 12;
+      l.scale = 0.9;
+      l.position = { x: 0, y: 0 };
+      l.shadow = { enabled: true, blur: 90, y: 34, opacity: 0.22, color: '#0F172A', spread: 0 };
+      l.camera = { ...l.camera, mode: 'followClicks', zoom: 1.6 };
+      l.cursor = { ...l.cursor, style: 'pointer', click: 'ripple', clickColor: '#0284C7' };
+      l.motion = { entrance: 'scale', entranceDuration: 0.8, exit: 'fade', exitDuration: 0.5, idle: 'none', intensity: 1, feel: 'smooth' };
+      return { layer: l, background: { type: 'gradient', from: '#F4F5F7', to: '#E2E8F0', angle: 145 } };
+    },
+  },
+  {
+    id: 'website-click-focus',
+    name: 'Website Click Focus',
+    description: 'Dark browser showcase with web hand cursor, spark bursts, and focus zooms.',
+    apply: (layer) => {
+      const l = clone(layer);
+      l.frame = { kind: 'browserDark', url: l.frame.url ?? 'yourwebsite.com' };
+      l.cornerRadius = 12;
+      l.scale = 0.9;
+      l.position = { x: 0, y: 0 };
+      l.shadow = { ...defaultShadow(), blur: 130, y: 44, opacity: 0.58 };
+      l.camera = { ...l.camera, mode: 'smoothFocus', zoom: 1.65 };
+      l.cursor = { ...l.cursor, style: 'pointer', click: 'burst', clickColor: '#22D3EE' };
+      l.motion = { entrance: 'floatIn', entranceDuration: 0.85, exit: 'fade', exitDuration: 0.5, idle: 'float', intensity: 0.35, feel: 'smooth' };
+      return { layer: l, background: MESH_STAGE };
+    },
+  },
+  {
     id: 'browser-showcase',
     name: 'Browser Showcase',
     description: 'Inside a browser frame with clicks driving the camera.',

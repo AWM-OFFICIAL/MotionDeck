@@ -17,6 +17,7 @@ import type {
   CameraSpec,
   CursorEvent,
   CursorSpec,
+  EasingName,
   ExportSettings,
   FocusPoint,
   Layer,
@@ -63,6 +64,8 @@ interface EditorState {
   saveState: SaveState;
   lastSavedAt: number | null;
   historyVersion: number;
+  /** When true, moving/scaling/rotating/fading records keyframes automatically. */
+  autoKey: boolean;
   /** Non-blocking user-facing message, e.g. "Camera added to 6 clicks". */
   toast: { id: string; message: string; tone: 'info' | 'error' | 'success' } | null;
 }
@@ -120,9 +123,22 @@ interface EditorActions {
   addFocusPointAtPlayhead: (layerId: string, x: number, y: number) => void;
 
   /* keyframes */
+  setAutoKey: (on: boolean) => void;
   addKeyframe: (layerId: string, property: AnimatableProperty, value: number) => void;
   removeKeyframe: (layerId: string, property: AnimatableProperty, keyframeId: string) => void;
   moveKeyframe: (layerId: string, property: AnimatableProperty, keyframeId: string, time: number) => void;
+  updateKeyframeEasing: (
+    layerId: string,
+    property: AnimatableProperty,
+    keyframeId: string,
+    easing: EasingName,
+  ) => void;
+  easyEaseSelected: () => void;
+
+  /* choreography */
+  staggerSelectedLayers: (stepSeconds?: number) => void;
+  sequenceSelectedLayers: () => void;
+  matchSelectedDurations: () => void;
 
   /* assets */
   addAssets: (assets: MediaAsset[]) => void;
@@ -208,6 +224,7 @@ export const useEditor = create<EditorStore>((set, get) => ({
   saveState: 'idle',
   lastSavedAt: null,
   historyVersion: 0,
+  autoKey: false,
   toast: null,
 
   /* ------------------------------------------------------------- lifecycle */
@@ -302,6 +319,9 @@ export const useEditor = create<EditorStore>((set, get) => ({
     set({
       project: restored,
       activeSceneIndex: clamp(get().activeSceneIndex, 0, restored.scenes.length - 1),
+      selectedLayerIds: get().selectedLayerIds.filter((id) =>
+        restored.scenes.some((s) => s.layers.some((l) => l.id === id)),
+      ),
       historyVersion: get().historyVersion + 1,
       saveState: 'idle',
     });
@@ -338,7 +358,29 @@ export const useEditor = create<EditorStore>((set, get) => ({
       const copy: Scene = JSON.parse(JSON.stringify(source));
       copy.id = uid('sc');
       copy.name = `${source.name} copy`;
-      copy.layers = copy.layers.map((l) => ({ ...l, id: uid('ly') }));
+
+      const idMap = new Map<string, string>();
+      const groupMap = new Map<string, string>();
+      for (const layer of copy.layers) {
+        idMap.set(layer.id, uid('ly'));
+        if (layer.groupId && !groupMap.has(layer.groupId)) {
+          groupMap.set(layer.groupId, uid('grp'));
+        }
+      }
+
+      copy.layers = copy.layers.map((l) => {
+        const next: Layer = { ...l, id: idMap.get(l.id) ?? uid('ly') };
+        if (next.groupId) {
+          next.groupId = groupMap.get(next.groupId) ?? next.groupId;
+        }
+        if (next.attachToLayerId) {
+          next.attachToLayerId = idMap.get(next.attachToLayerId) ?? next.attachToLayerId;
+        }
+        if (next.type === 'frame' && next.linkedLayerId) {
+          next.linkedLayerId = idMap.get(next.linkedLayerId) ?? next.linkedLayerId;
+        }
+        return next;
+      });
       d.scenes.splice(index + 1, 0, copy);
     });
     set({ activeSceneIndex: index + 1 });
@@ -387,9 +429,39 @@ export const useEditor = create<EditorStore>((set, get) => ({
     get().mutate(
       label,
       (d) => {
+        const autoKey = get().autoKey;
+        const playhead = get().playhead;
         for (const scene of d.scenes) {
           const layer = scene.layers.find((l) => l.id === id);
           if (layer) {
+            if (autoKey) {
+              const localTime = Math.max(0, playhead - layer.start);
+              const record = (prop: AnimatableProperty, prevVal: number, nextVal: number) => {
+                if (!Number.isFinite(nextVal)) return;
+                const track = (layer.keyframes[prop] ??= []);
+                if (track.length === 0 && localTime > 0.04) {
+                  track.push({ id: uid('kf'), time: 0, value: prevVal, easing: 'easeInOut' });
+                }
+                const existing = track.find((k) => Math.abs(k.time - localTime) < 0.04);
+                if (existing) existing.value = nextVal;
+                else track.push({ id: uid('kf'), time: localTime, value: nextVal, easing: 'easeInOut' });
+                track.sort((a, b) => a.time - b.time);
+              };
+              const p = patch as Partial<Layer>;
+              if (p.position) {
+                if (p.position.x !== layer.position.x) record('x', layer.position.x, p.position.x);
+                if (p.position.y !== layer.position.y) record('y', layer.position.y, p.position.y);
+              }
+              if (p.scale !== undefined && p.scale !== layer.scale) {
+                record('scale', layer.scale, p.scale);
+              }
+              if (p.rotation !== undefined && p.rotation !== layer.rotation) {
+                record('rotation', layer.rotation, p.rotation);
+              }
+              if (p.opacity !== undefined && p.opacity !== layer.opacity) {
+                record('opacity', layer.opacity, p.opacity);
+              }
+            }
             Object.assign(layer, patch);
             scene.duration = Math.max(scene.duration, layer.start + layer.duration);
             return;
@@ -404,9 +476,18 @@ export const useEditor = create<EditorStore>((set, get) => ({
 
   removeLayers: (ids) => {
     if (ids.length === 0) return;
+    const removed = new Set(ids);
     get().mutate(ids.length > 1 ? 'Delete layers' : 'Delete layer', (d) => {
       for (const scene of d.scenes) {
-        scene.layers = scene.layers.filter((l) => !ids.includes(l.id));
+        scene.layers = scene.layers.filter((l) => !removed.has(l.id));
+        for (const layer of scene.layers) {
+          if (layer.attachToLayerId && removed.has(layer.attachToLayerId)) {
+            delete layer.attachToLayerId;
+          }
+          if (layer.type === 'frame' && layer.linkedLayerId && removed.has(layer.linkedLayerId)) {
+            delete layer.linkedLayerId;
+          }
+        }
       }
     });
     set({ selectedLayerIds: [] });
@@ -538,13 +619,48 @@ export const useEditor = create<EditorStore>((set, get) => ({
         right.id = uid('ly');
         right.start = playhead;
         right.duration = layer.duration - offset;
+        // Shift keyframes across the split point.
+        for (const prop of Object.keys(right.keyframes) as AnimatableProperty[]) {
+          const rTrack = right.keyframes[prop];
+          if (rTrack) {
+            const shifted = rTrack
+              .map((k) => ({ ...k, id: uid('kf'), time: k.time - offset }))
+              .filter((k) => k.time >= 0);
+            if (shifted.length > 0) right.keyframes[prop] = shifted;
+            else delete right.keyframes[prop];
+          }
+          const lTrack = layer.keyframes[prop];
+          if (lTrack) {
+            const kept = lTrack.filter((k) => k.time < offset);
+            if (kept.length > 0) layer.keyframes[prop] = kept;
+            else delete layer.keyframes[prop];
+          }
+        }
         // Media layers must also advance their in-point, or the right half repeats.
         if (right.type === 'video' || right.type === 'audio') {
           right.trimStart = right.trimStart + offset * (right.type === 'video' ? right.playbackRate : 1);
         }
+        if (right.type === 'video') {
+          right.camera.focusPoints = right.camera.focusPoints
+            .filter((fp) => fp.time + fp.ramp * 2 + fp.hold > offset)
+            .map((fp) => ({ ...fp, id: uid('fp'), time: Math.max(0, fp.time - offset) }));
+          if (right.appScreen?.cropTrack) {
+            right.appScreen.cropTrack.keyframes = right.appScreen.cropTrack.keyframes
+              .map((k) => ({ ...k, id: uid('ct'), time: k.time - offset }))
+              .filter((k) => k.time >= 0);
+          }
+        }
         layer.duration = offset;
         if (layer.type === 'video' || layer.type === 'audio') {
           layer.trimEnd = layer.trimStart + offset * (layer.type === 'video' ? layer.playbackRate : 1);
+        }
+        if (layer.type === 'video') {
+          layer.camera.focusPoints = layer.camera.focusPoints.filter((fp) => fp.time < offset);
+          if (layer.appScreen?.cropTrack) {
+            layer.appScreen.cropTrack.keyframes = layer.appScreen.cropTrack.keyframes.filter(
+              (k) => k.time < offset,
+            );
+          }
         }
         target.layers.splice(index + 1, 0, right);
         newIds.push(right.id);
@@ -645,6 +761,16 @@ export const useEditor = create<EditorStore>((set, get) => ({
 
   /* ------------------------------------------------------------ keyframes */
 
+  setAutoKey: (autoKey) => {
+    set({ autoKey });
+    if (autoKey) {
+      get().showToast(
+        'Auto-Key on — scrub the timeline and move, scale, rotate, or fade to animate.',
+        'info',
+      );
+    }
+  },
+
   addKeyframe: (layerId, property, value) => {
     const layer = get().findLayer(layerId);
     if (!layer) return;
@@ -694,6 +820,109 @@ export const useEditor = create<EditorStore>((set, get) => ({
       },
       true,
     ),
+
+  updateKeyframeEasing: (layerId, property, keyframeId, easing) =>
+    get().mutate('Change keyframe easing', (d) => {
+      for (const scene of d.scenes) {
+        const target = scene.layers.find((l) => l.id === layerId);
+        const kf = target?.keyframes[property]?.find((k) => k.id === keyframeId);
+        if (kf) {
+          kf.easing = easing;
+          return;
+        }
+      }
+    }),
+
+  easyEaseSelected: () => {
+    const ids = get().selectedLayerIds;
+    if (ids.length === 0) {
+      get().showToast('Select a layer with keyframes to apply Easy Ease (F9).', 'info');
+      return;
+    }
+    let count = 0;
+    get().mutate('Easy Ease (F9)', (d) => {
+      const scene = d.scenes[get().activeSceneIndex];
+      if (!scene) return;
+      for (const layer of scene.layers) {
+        if (!ids.includes(layer.id)) continue;
+        for (const prop of Object.keys(layer.keyframes) as AnimatableProperty[]) {
+          const track = layer.keyframes[prop];
+          if (!track) continue;
+          for (const kf of track) {
+            kf.easing = 'easeInOut';
+            count++;
+          }
+        }
+      }
+    });
+    if (count > 0) {
+      get().showToast(`Easy Ease applied to ${count} keyframe${count === 1 ? '' : 's'}.`, 'success');
+    } else {
+      get().showToast('No keyframes yet — turn on Auto-Key or add keyframes first.', 'info');
+    }
+  },
+
+  /* -------------------------------------------------------- choreography */
+
+  staggerSelectedLayers: (stepSeconds = 0.18) => {
+    const ids = get().selectedLayerIds;
+    if (ids.length < 2) {
+      get().showToast('Select 2 or more layers to stagger their timing.', 'info');
+      return;
+    }
+    get().mutate('Stagger layers', (d) => {
+      const scene = d.scenes[get().activeSceneIndex];
+      if (!scene) return;
+      const targets = scene.layers.filter((l) => ids.includes(l.id) && !l.locked);
+      if (targets.length < 2) return;
+      const baseStart = Math.min(...targets.map((l) => l.start));
+      targets.forEach((layer, i) => {
+        layer.start = Number((baseStart + i * stepSeconds).toFixed(3));
+        scene.duration = Math.max(scene.duration, layer.start + layer.duration);
+      });
+    });
+    get().showToast(`Staggered ${ids.length} layers by ${stepSeconds}s.`, 'success');
+  },
+
+  sequenceSelectedLayers: () => {
+    const ids = get().selectedLayerIds;
+    if (ids.length < 2) {
+      get().showToast('Select 2 or more layers to place end-to-end.', 'info');
+      return;
+    }
+    get().mutate('Sequence layers', (d) => {
+      const scene = d.scenes[get().activeSceneIndex];
+      if (!scene) return;
+      const targets = scene.layers.filter((l) => ids.includes(l.id) && !l.locked);
+      if (targets.length < 2) return;
+      let cursor = Math.min(...targets.map((l) => l.start));
+      for (const layer of targets) {
+        layer.start = Number(cursor.toFixed(3));
+        cursor += layer.duration;
+        scene.duration = Math.max(scene.duration, cursor);
+      }
+    });
+    get().showToast(`Sequenced ${ids.length} layers end-to-end.`, 'success');
+  },
+
+  matchSelectedDurations: () => {
+    const ids = get().selectedLayerIds;
+    if (ids.length < 2) {
+      get().showToast('Select 2 or more layers to match their end times.', 'info');
+      return;
+    }
+    get().mutate('Match end times', (d) => {
+      const scene = d.scenes[get().activeSceneIndex];
+      if (!scene) return;
+      const targets = scene.layers.filter((l) => ids.includes(l.id) && !l.locked);
+      if (targets.length < 2) return;
+      const maxEnd = Math.max(...targets.map((l) => l.start + l.duration));
+      for (const layer of targets) {
+        layer.duration = Math.max(0.15, Number((maxEnd - layer.start).toFixed(3)));
+      }
+    });
+    get().showToast('Matched layer end times.', 'success');
+  },
 
   /* --------------------------------------------------------------- assets */
 

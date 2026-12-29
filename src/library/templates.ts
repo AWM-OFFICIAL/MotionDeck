@@ -64,6 +64,269 @@ const GRADIENT = (from: string, to: string, angle = 135): BackgroundSpec => ({
   angle,
 });
 
+/* ------------------------------------------------------ website showcases */
+
+const websiteHeroTour: TemplateDefinition = {
+  id: 'website-hero-tour',
+  name: 'Website Hero Tour',
+  category: 'website',
+  description: 'Dark browser chrome, web hand cursor, spark-burst clicks, and click-driven camera.',
+  canvas: L,
+  aspectLabel: '16:9',
+  duration: 14,
+  fps: 30,
+  background: { type: 'mesh', colors: ['#070B14', '#162848', '#0C4A6E', '#312E81'], seed: 19 },
+  accent: '#22D3EE',
+  textSlots: [
+    { key: 'title', label: 'Headline', placeholder: 'Explore the new website' },
+    { key: 'url', label: 'Website URL', placeholder: 'yourwebsite.com' },
+  ],
+  build: (ctx) => {
+    const scene = createScene('Website Tour', 14);
+    scene.background = { type: 'mesh', colors: ['#070B14', '#162848', '#0C4A6E', '#312E81'], seed: 19 };
+    const clip = footage(ctx, {
+      start: 0,
+      duration: 14,
+      scale: 0.9,
+      position: { x: 0, y: 46 },
+      frame: { kind: 'browserDark', url: val(ctx, 'url', 'yourwebsite.com') },
+      shadow: { ...defaultShadow(), blur: 135, y: 46, opacity: 0.58 },
+      motion: { entrance: 'floatIn', entranceDuration: 0.85, exit: 'fade', exitDuration: 0.5, idle: 'float', intensity: 0.35, feel: 'smooth' },
+      camera: { mode: 'followClicks', zoom: 1.65, smoothing: 0.62, focusPoints: [] },
+      cursor: { style: 'pointer', size: 1.15, smoothing: 0.65, shadow: true, highlightColor: '#22D3EE', highlightRadius: 48, click: 'burst', clickColor: '#22D3EE' },
+    });
+    if (clip) scene.layers.push(clip);
+    scene.layers.push(
+      title(ctx, 'title', 'Explore the new website', {
+        start: 0.25,
+        duration: 3.4,
+        fontSize: 66,
+        position: { x: 0, y: -ctx.canvas.height * 0.405 },
+        motion: { entrance: 'slideUp', entranceDuration: 0.7, exit: 'fade', exitDuration: 0.5, idle: 'none', intensity: 1, feel: 'smooth' },
+      }),
+    );
+    return [scene];
+  },
+};
+
+const websiteLightStudio: TemplateDefinition = {
+  id: 'website-light-studio',
+  name: 'Website Light Studio',
+  category: 'website',
+  description: 'Airy studio canvas with light browser window and smooth ripple clicks.',
+  canvas: L,
+  aspectLabel: '16:9',
+  duration: 12,
+  fps: 30,
+  background: GRADIENT('#F8FAFC', '#E2E8F0', 145),
+  accent: '#0284C7',
+  textSlots: [
+    { key: 'title', label: 'Headline', placeholder: 'Clean web experience' },
+    { key: 'url', label: 'Website URL', placeholder: 'www.example.com' },
+  ],
+  build: (ctx) => {
+    const scene = createScene('Light Studio', 12);
+    scene.background = GRADIENT('#F8FAFC', '#E2E8F0', 145);
+    const clip = footage(ctx, {
+      start: 0,
+      duration: 12,
+      scale: 0.88,
+      position: { x: 0, y: 48 },
+      frame: { kind: 'browser', url: val(ctx, 'url', 'www.example.com') },
+      shadow: { enabled: true, blur: 90, y: 34, opacity: 0.2, color: '#0F172A', spread: 0 },
+      motion: { entrance: 'scale', entranceDuration: 0.85, exit: 'fade', exitDuration: 0.5, idle: 'smoothZoom', intensity: 0.45, feel: 'smooth' },
+      camera: { mode: 'smoothFocus', zoom: 1.55, smoothing: 0.65, focusPoints: [] },
+      cursor: { style: 'softCircle', size: 1.1, smoothing: 0.7, shadow: true, highlightColor: '#0284C7', highlightRadius: 48, click: 'ripple', clickColor: '#0284C7' },
+    });
+    if (clip) scene.layers.push(clip);
+    scene.layers.push(
+      title(ctx, 'title', 'Clean web experience', {
+        start: 0.25,
+        duration: 3.4,
+        fontSize: 66,
+        fontWeight: 600,
+        color: '#0F172A',
+        position: { x: 0, y: -ctx.canvas.height * 0.405 },
+        motion: { entrance: 'slideUp', entranceDuration: 0.7, exit: 'fade', exitDuration: 0.5, idle: 'none', intensity: 1, feel: 'smooth' },
+      }),
+    );
+    return [scene];
+  },
+};
+
+const websiteFeatureClick: TemplateDefinition = {
+  id: 'website-feature-click',
+  name: 'Website Click-Through',
+  category: 'website',
+  description: 'Dark browser frame with a built-in animated Cursor Click callout for instant CTAs.',
+  canvas: L,
+  aspectLabel: '16:9',
+  duration: 10,
+  fps: 30,
+  background: GRADIENT('#0B1120', '#020617', 140),
+  accent: '#22D3EE',
+  textSlots: [
+    { key: 'title', label: 'Headline', placeholder: 'One click to launch' },
+    { key: 'url', label: 'Website URL', placeholder: 'launch.example.com' },
+    { key: 'cta', label: 'Click badge', placeholder: 'Clicked!' },
+  ],
+  build: (ctx) => {
+    const scene = createScene('Click-Through', 10);
+    scene.background = GRADIENT('#0B1120', '#020617', 140);
+    const clip = footage(ctx, {
+      start: 0,
+      duration: 10,
+      scale: 0.88,
+      position: { x: 0, y: 40 },
+      frame: { kind: 'browserDark', url: val(ctx, 'url', 'launch.example.com') },
+      shadow: { ...defaultShadow(), blur: 130, y: 42, opacity: 0.55 },
+      motion: { entrance: 'slideUp', entranceDuration: 0.75, exit: 'fade', exitDuration: 0.5, idle: 'none', intensity: 1, feel: 'smooth' },
+      camera: { mode: 'smoothFocus', zoom: 1.5, smoothing: 0.6, focusPoints: [] },
+      cursor: { style: 'pointer', size: 1.15, smoothing: 0.65, shadow: true, highlightColor: '#22D3EE', highlightRadius: 48, click: 'burst', clickColor: '#22D3EE' },
+    });
+    if (clip) scene.layers.push(clip);
+
+    const clickCallout: CalloutLayer = {
+      id: uid('ly'),
+      type: 'callout',
+      name: 'Cursor Click',
+      start: 1.8,
+      duration: 2.2,
+      locked: false,
+      hidden: false,
+      position: { x: 0, y: 40 },
+      scale: 1,
+      rotation: 0,
+      opacity: 1,
+      keyframes: {},
+      motion: { entrance: 'fade', entranceDuration: 0.2, exit: 'fade', exitDuration: 0.3, idle: 'none', intensity: 1, feel: 'smooth' },
+      callout: 'cursorClick',
+      size: { width: 150, height: 150 },
+      color: '#22D3EE',
+      label: val(ctx, 'cta', 'Clicked!'),
+      dim: 0,
+      strokeWidth: 4,
+      pulse: false,
+    };
+    scene.layers.push(clickCallout);
+    scene.layers.push(
+      title(ctx, 'title', 'One click to launch', {
+        start: 0.2,
+        duration: 3.4,
+        fontSize: 66,
+        position: { x: 0, y: -ctx.canvas.height * 0.405 },
+      }),
+    );
+    return [scene];
+  },
+};
+
+const websiteLaunchReel: TemplateDefinition = {
+  id: 'website-launch-reel',
+  name: 'Website Launch Reel',
+  category: 'website',
+  description: 'Three-scene web launch: Hero title, live browser tour with burst clicks, and URL CTA.',
+  canvas: L,
+  aspectLabel: '16:9',
+  duration: 18,
+  fps: 30,
+  background: GRADIENT('#090D16', '#111827', 135),
+  accent: '#38BDF8',
+  textSlots: [
+    { key: 'title', label: 'Opening title', placeholder: 'Meet the new web app' },
+    { key: 'url', label: 'Website URL', placeholder: 'yourwebsite.com' },
+  ],
+  build: (ctx) => {
+    const bg = GRADIENT('#090D16', '#111827', 135);
+    const siteUrl = val(ctx, 'url', 'yourwebsite.com');
+
+    const intro = createScene('Hero', 3);
+    intro.background = bg;
+    intro.transitionIn = { kind: 'fade', duration: 0.5 };
+    intro.layers.push(
+      title(ctx, 'title', 'Meet the new web app', {
+        start: 0,
+        duration: 3,
+        fontSize: 98,
+        motion: { entrance: 'blurIn', entranceDuration: 0.85, exit: 'scaleDown', exitDuration: 0.5, idle: 'smoothZoom', intensity: 0.35, feel: 'cinematic' },
+      }),
+    );
+
+    const tour = createScene('Live Tour', 11.5);
+    tour.background = bg;
+    tour.transitionIn = { kind: 'fade', duration: 0.45 };
+    const clip = footage(ctx, {
+      start: 0,
+      duration: 11.5,
+      scale: 0.9,
+      position: { x: 0, y: 12 },
+      frame: { kind: 'browserDark', url: siteUrl },
+      shadow: { ...defaultShadow(), blur: 130, y: 44, opacity: 0.55 },
+      motion: { entrance: 'scale', entranceDuration: 0.75, exit: 'fade', exitDuration: 0.5, idle: 'none', intensity: 1, feel: 'smooth' },
+      camera: { mode: 'followClicks', zoom: 1.7, smoothing: 0.6, focusPoints: [] },
+      cursor: { style: 'pointer', size: 1.15, smoothing: 0.65, shadow: true, highlightColor: '#38BDF8', highlightRadius: 50, click: 'burst', clickColor: '#38BDF8' },
+    });
+    if (clip) tour.layers.push(clip);
+
+    const outro = createScene('Visit URL', 3.5);
+    outro.background = bg;
+    outro.transitionIn = { kind: 'zoom', duration: 0.55 };
+    outro.layers.push(
+      title(ctx, 'url', siteUrl, {
+        start: 0,
+        duration: 3.5,
+        fontSize: 72,
+        fontWeight: 700,
+        color: '#04262C',
+        maxWidth: 1100,
+        background: { color: '#38BDF8', padding: 26, radius: 999 },
+        motion: { entrance: 'pop', entranceDuration: 0.6, exit: 'fade', exitDuration: 0.6, idle: 'float', intensity: 0.45, feel: 'smooth' },
+      }),
+    );
+
+    return [intro, tour, outro];
+  },
+};
+
+const websiteLaptopScroll: TemplateDefinition = {
+  id: 'website-laptop-scroll',
+  name: 'Laptop Site Scroll',
+  category: 'website',
+  description: 'Website displayed inside a sleek laptop mockup with slow push and ring clicks.',
+  canvas: L,
+  aspectLabel: '16:9',
+  duration: 14,
+  fps: 30,
+  background: GRADIENT('#1E293B', '#0B0F14', 150),
+  accent: '#34D399',
+  textSlots: [{ key: 'title', label: 'Headline', placeholder: 'Built for the web' }],
+  build: (ctx) => {
+    const scene = createScene('Laptop Scroll', 14);
+    scene.background = GRADIENT('#1E293B', '#0B0F14', 150);
+    const clip = footage(ctx, {
+      start: 0,
+      duration: 14,
+      scale: 0.9,
+      position: { x: 0, y: 34 },
+      frame: { kind: 'laptop' },
+      shadow: { ...defaultShadow(), blur: 130, y: 48, opacity: 0.55 },
+      motion: { entrance: 'scale', entranceDuration: 1, exit: 'fade', exitDuration: 0.6, idle: 'slowPush', intensity: 0.45, feel: 'cinematic' },
+      camera: { mode: 'smoothFocus', zoom: 1.4, smoothing: 0.7, focusPoints: [] },
+      cursor: { style: 'highlight', size: 1.1, smoothing: 0.68, shadow: true, highlightColor: '#34D399', highlightRadius: 48, click: 'ring', clickColor: '#34D399' },
+    });
+    if (clip) scene.layers.push(clip);
+    scene.layers.push(
+      title(ctx, 'title', 'Built for the web', {
+        start: 0.3,
+        duration: 3.6,
+        fontSize: 64,
+        position: { x: 0, y: -ctx.canvas.height * 0.41 },
+      }),
+    );
+    return [scene];
+  },
+};
+
 /* ------------------------------------------------------------- app demos */
 
 const cleanAppDemo: TemplateDefinition = {
@@ -1281,6 +1544,11 @@ const screenshotText: TemplateDefinition = {
 /* ------------------------------------------------------------------ export */
 
 export const TEMPLATES: TemplateDefinition[] = [
+  websiteHeroTour,
+  websiteLightStudio,
+  websiteFeatureClick,
+  websiteLaunchReel,
+  websiteLaptopScroll,
   cleanAppDemo,
   saasDemo,
   mobileAppDemo,
@@ -1309,6 +1577,7 @@ export const TEMPLATES: TemplateDefinition[] = [
 ];
 
 export const TEMPLATE_CATEGORIES: { id: TemplateCategory; label: string; blurb: string }[] = [
+  { id: 'website', label: 'Website Showcases', blurb: 'Landing pages, SaaS apps, and web tours with click animations.' },
   { id: 'appDemo', label: 'App Demos', blurb: 'Show your product doing its job.' },
   { id: 'social', label: 'Social Media', blurb: 'Sized and paced for feeds.' },
   { id: 'showcase', label: 'Product Showcase', blurb: 'Launches, features, comparisons.' },

@@ -55,7 +55,7 @@ export function Button({
     <button
       type="button"
       className={clsx(
-        'inline-flex items-center justify-center whitespace-nowrap transition-colors duration-100',
+        'inline-flex items-center justify-center whitespace-nowrap transition-[colors,transform] duration-100 active:scale-[0.985]',
         'disabled:opacity-40 disabled:pointer-events-none select-none',
         VARIANTS[variant],
         SIZES[size],
@@ -118,7 +118,7 @@ export function IconButton({
 
 export function Tooltip({ content, children }: { content: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState({ x: 0, y: 0 });
+  const [coords, setCoords] = useState({ x: 0, y: 0, above: false });
   const ref = useRef<HTMLSpanElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -126,7 +126,9 @@ export function Tooltip({ content, children }: { content: string; children: Reac
     timer.current = setTimeout(() => {
       const rect = ref.current?.firstElementChild?.getBoundingClientRect();
       if (!rect) return;
-      setCoords({ x: rect.left + rect.width / 2, y: rect.bottom + 8 });
+      const clampedX = Math.min(window.innerWidth - 110, Math.max(110, rect.left + rect.width / 2));
+      const above = rect.bottom + 36 > window.innerHeight;
+      setCoords({ x: clampedX, y: above ? rect.top - 8 : rect.bottom + 8, above });
       setOpen(true);
     }, 420);
   };
@@ -153,7 +155,10 @@ export function Tooltip({ content, children }: { content: string; children: Reac
       {open && (
         <span
           role="tooltip"
-          className="animate-in pointer-events-none fixed z-[200] -translate-x-1/2 rounded-[6px] border border-[var(--color-ink-600)] bg-[var(--color-ink-800)] px-2 py-1 text-[11.5px] text-[var(--color-ink-100)] shadow-lg"
+          className={clsx(
+            'animate-in pointer-events-none fixed z-[200] -translate-x-1/2 whitespace-nowrap rounded-[6px] border border-[var(--color-ink-600)] bg-[var(--color-ink-800)] px-2 py-1 text-[11.5px] text-[var(--color-ink-100)] shadow-lg',
+            coords.above && '-translate-y-full',
+          )}
           style={{ left: coords.x, top: coords.y }}
         >
           {content}
@@ -231,6 +236,7 @@ export function NumberInput({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const drag = useRef<{ startX: number; startValue: number } | null>(null);
+  const cleanupRef = useRef<(() => void) | null>(null);
 
   const commit = (raw: string) => {
     const parsed = Number.parseFloat(raw);
@@ -240,28 +246,31 @@ export function NumberInput({
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
+    cleanupRef.current?.();
     drag.current = { startX: e.clientX, startValue: value };
-  };
 
-  useEffect(() => {
-    const move = (e: PointerEvent) => {
+    const move = (ev: PointerEvent) => {
       if (!drag.current) return;
-      const dx = e.clientX - drag.current.startX;
+      const dx = ev.clientX - drag.current.startX;
       if (Math.abs(dx) < 3) return;
       // Shift = fine control, a near-universal convention.
-      const scale = e.shiftKey ? step / 4 : step;
+      const scale = ev.shiftKey ? step / 4 : step;
       onChange(Math.min(max, Math.max(min, drag.current.startValue + dx * scale)));
     };
     const up = () => {
       drag.current = null;
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    return () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      cleanupRef.current = null;
     };
-  }, [max, min, onChange, step]);
+    cleanupRef.current = up;
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+
+  useEffect(() => () => cleanupRef.current?.(), []);
 
   return (
     <div className="relative">
@@ -304,6 +313,7 @@ export function Slider({
   min = 0,
   max = 1,
   step = 0.01,
+  defaultValue,
   format,
 }: {
   value: number;
@@ -312,8 +322,11 @@ export function Slider({
   min?: number;
   max?: number;
   step?: number;
+  defaultValue?: number;
   format?: (v: number) => string;
 }) {
+  const span = max - min || 1;
+  const pct = Math.min(100, Math.max(0, ((value - min) / span) * 100));
   return (
     <div className="flex items-center gap-2.5">
       <input
@@ -323,8 +336,20 @@ export function Slider({
         step={step}
         value={value}
         onChange={(e) => onChange(Number.parseFloat(e.target.value))}
+        onDoubleClick={() => {
+          if (defaultValue !== undefined) {
+            onChange(Math.min(max, Math.max(min, defaultValue)));
+            onCommit?.();
+          }
+        }}
         onPointerUp={onCommit}
         onKeyUp={onCommit}
+        title={defaultValue !== undefined ? 'Double-click to reset' : undefined}
+        style={
+          {
+            '--slider-track': `linear-gradient(to right, var(--color-accent) 0%, var(--color-accent) ${pct}%, var(--color-ink-600) ${pct}%, var(--color-ink-600) 100%)`,
+          } as React.CSSProperties
+        }
       />
       <span className="tabular w-11 shrink-0 text-right text-[11.5px] text-[var(--color-ink-300)]">
         {format ? format(value) : value.toFixed(2)}
@@ -542,9 +567,12 @@ export function Dialog({
   width?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const descId = useId();
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -569,11 +597,12 @@ export function Dialog({
     };
     window.addEventListener('keydown', onKey, true);
     const timer = setTimeout(() => {
-      ref.current?.querySelector<HTMLElement>('button, input, select')?.focus();
+      ref.current?.querySelector<HTMLElement>('input, button, select')?.focus();
     }, 30);
     return () => {
       window.removeEventListener('keydown', onKey, true);
       clearTimeout(timer);
+      returnFocusRef.current?.focus();
     };
   }, [open, onClose]);
 
@@ -591,6 +620,7 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        aria-describedby={description ? descId : undefined}
         style={{ width, maxWidth: '100%' }}
         className="animate-rise relative flex max-h-[86vh] flex-col overflow-hidden rounded-[14px] border border-[var(--color-ink-600)] bg-[var(--color-ink-850)] shadow-2xl"
       >
@@ -598,7 +628,7 @@ export function Dialog({
           <div className="min-w-0 flex-1">
             <h2 className="text-[15px] font-semibold text-[var(--color-ink-50)]">{title}</h2>
             {description && (
-              <p className="mt-0.5 text-[12.5px] leading-relaxed text-[var(--color-ink-300)]">
+              <p id={descId} className="mt-0.5 text-[12.5px] leading-relaxed text-[var(--color-ink-300)]">
                 {description}
               </p>
             )}

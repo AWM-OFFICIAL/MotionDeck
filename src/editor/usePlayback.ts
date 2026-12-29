@@ -48,11 +48,10 @@ export function usePlayback(pool: MediaPool | null) {
     if (!pool) return;
 
     const tick = (now: number) => {
-      rafRef.current = requestAnimationFrame(tick);
-
       const state = useEditor.getState();
       if (!state.isPlaying) {
-        lastTick.current = now;
+        rafRef.current = 0;
+        lastTick.current = 0;
         return;
       }
 
@@ -68,6 +67,8 @@ export function usePlayback(pool: MediaPool | null) {
         if (state.loop) {
           next = 0;
         } else {
+          rafRef.current = 0;
+          lastTick.current = 0;
           useEditor.setState({ playhead: duration, isPlaying: false });
           pool.pause();
           return;
@@ -76,23 +77,38 @@ export function usePlayback(pool: MediaPool | null) {
 
       useEditor.setState({ playhead: next });
       pool.play(activeMedia(state.project.scenes[state.activeSceneIndex], next));
+      rafRef.current = requestAnimationFrame(tick);
     };
 
-    rafRef.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [pool]);
-
-  // Pausing must stop the underlying media elements too, or audio keeps playing.
-  useEffect(() => {
-    if (!pool) return;
-    return useEditor.subscribe((state, prev) => {
-      if (state.isPlaying === prev.isPlaying) return;
+    const start = () => {
+      if (rafRef.current) return;
       lastTick.current = 0;
-      if (state.isPlaying) {
-        pool.play(activeMedia(state.project.scenes[state.activeSceneIndex], state.playhead));
-      } else {
-        pool.pause();
+      const state = useEditor.getState();
+      pool.play(activeMedia(state.project.scenes[state.activeSceneIndex], state.playhead));
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    const stop = () => {
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
       }
+      lastTick.current = 0;
+      pool.pause();
+    };
+
+    if (useEditor.getState().isPlaying) start();
+
+    // Pausing stops both the rAF loop and the underlying media elements.
+    const unsubscribe = useEditor.subscribe((state, prev) => {
+      if (state.isPlaying === prev.isPlaying) return;
+      if (state.isPlaying) start();
+      else stop();
     });
+
+    return () => {
+      unsubscribe();
+      stop();
+    };
   }, [pool]);
 }

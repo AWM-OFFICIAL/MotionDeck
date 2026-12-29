@@ -9,9 +9,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEditor } from '../state/editorStore';
 import type {
   AnimatableProperty,
+  BlendMode,
   CalloutLayer,
   CameraMode,
+  EasingName,
   Layer,
+  MaskShape,
   ShapeLayer,
   TextAnimation,
   TextLayer,
@@ -38,9 +41,13 @@ import {
 import {
   IconCamera,
   IconCursor,
+  IconEye,
+  IconEyeOff,
   IconKeyframe,
+  IconLock,
   IconSparkle,
   IconTrash,
+  IconUnlock,
 } from '../ui/icons';
 import {
   ENTRANCE_OPTIONS,
@@ -57,10 +64,27 @@ import {
   defaultAppScreen,
   FULL_CROP,
   isAppScreenActive,
+  normalizeCrop,
   SHADOW_PRESETS,
 } from '../core/appScreen';
-import { createFrameLayer, defaultBorder, defaultGlow } from '../core/defaults';
-import { AUTO_TAP_PACKS, buildAutoTapPack, createManualTap, listDetectedInteractions } from '../library/autoTap';
+import {
+  BLEND_MODE_OPTIONS,
+  COLOR_LOOKS,
+  MASK_OPTIONS,
+  TILT_PRESETS,
+  createFrameLayer,
+  defaultBorder,
+  defaultEffects,
+  defaultGlow,
+  defaultTilt,
+} from '../core/defaults';
+import {
+  AUTO_TAP_PACKS,
+  buildAutoTapPack,
+  createManualCursorClick,
+  createManualTap,
+  listDetectedInteractions,
+} from '../library/autoTap';
 import type { DetectedInteraction } from '../library/autoTap';
 import { labelDetectedInteractions, hasTextDetectionSupport } from '../core/interactionLabels';
 import { getMediaUrl } from '../platform/mediaVault';
@@ -90,6 +114,7 @@ interface Props {
 export function Inspector({ focusPickMode, onToggleFocusPick, cursorMarkMode, onToggleCursorMark }: Props) {
   const selectedIds = useEditor((s) => s.selectedLayerIds);
   const scene = useEditor((s) => s.project.scenes[s.activeSceneIndex]);
+  const updateLayer = useEditor((s) => s.updateLayer);
   const layer = useMemo(
     () => (selectedIds.length === 1 ? scene.layers.find((l) => l.id === selectedIds[0]) : undefined),
     [scene.layers, selectedIds],
@@ -100,10 +125,37 @@ export function Inspector({ focusPickMode, onToggleFocusPick, cursorMarkMode, on
       className="hairline-l flex w-[288px] shrink-0 flex-col overflow-hidden bg-[var(--color-ink-850)]"
       aria-label="Inspector"
     >
-      <header className="hairline-b flex h-10 shrink-0 items-center px-3.5">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-400)]">
-          {layer ? layer.name : selectedIds.length > 1 ? `${selectedIds.length} selected` : 'Scene'}
-        </h2>
+      <header className="hairline-b flex h-10 shrink-0 items-center justify-between gap-2 px-3.5">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <h2 className="truncate text-[11px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-300)]">
+            {layer ? layer.name : selectedIds.length > 1 ? `${selectedIds.length} selected` : 'Scene'}
+          </h2>
+          {layer && (
+            <span className="shrink-0 rounded-[4px] border border-white/8 bg-[var(--color-ink-900)] px-1.5 py-0.5 text-[9.5px] font-medium uppercase tracking-wide text-[var(--color-ink-400)]">
+              {layer.type}
+            </span>
+          )}
+        </div>
+        {layer && (
+          <div className="flex shrink-0 items-center gap-0.5">
+            <IconButton
+              size="sm"
+              label={layer.hidden ? 'Show layer' : 'Hide layer'}
+              active={layer.hidden}
+              onClick={() => updateLayer(layer.id, { hidden: !layer.hidden }, layer.hidden ? 'Show layer' : 'Hide layer')}
+            >
+              {layer.hidden ? <IconEyeOff size={13} /> : <IconEye size={13} />}
+            </IconButton>
+            <IconButton
+              size="sm"
+              label={layer.locked ? 'Unlock layer' : 'Lock layer'}
+              active={layer.locked}
+              onClick={() => updateLayer(layer.id, { locked: !layer.locked }, layer.locked ? 'Unlock layer' : 'Lock layer')}
+            >
+              {layer.locked ? <IconLock size={13} /> : <IconUnlock size={13} />}
+            </IconButton>
+          </div>
+        )}
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -289,43 +341,69 @@ function MultiInspector({ ids }: { ids: string[] }) {
   const groupSelectedLayers = useEditor((s) => s.groupSelectedLayers);
   const ungroupSelectedLayers = useEditor((s) => s.ungroupSelectedLayers);
   const alignSelectedLayers = useEditor((s) => s.alignSelectedLayers);
+  const staggerSelectedLayers = useEditor((s) => s.staggerSelectedLayers);
+  const sequenceSelectedLayers = useEditor((s) => s.sequenceSelectedLayers);
+  const matchSelectedDurations = useEditor((s) => s.matchSelectedDurations);
+  const easyEaseSelected = useEditor((s) => s.easyEaseSelected);
 
   return (
-    <PanelSection title="Selection">
-      <p className="mb-3 text-[12px] leading-relaxed text-[var(--color-ink-300)]">
-        {ids.length} layers selected.
-      </p>
-      <div className="mb-3 flex flex-wrap gap-1.5">
-        <Button size="sm" onClick={groupSelectedLayers}>
-          Group
-        </Button>
-        <Button size="sm" variant="ghost" onClick={ungroupSelectedLayers}>
-          Ungroup
-        </Button>
-      </div>
-      <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-500)]">
-        Align
-      </p>
-      <div className="mb-3 grid grid-cols-3 gap-1">
-        {(
-          [
-            ['left', 'Left'],
-            ['center', 'Center'],
-            ['right', 'Right'],
-            ['top', 'Top'],
-            ['middle', 'Middle'],
-            ['bottom', 'Bottom'],
-          ] as const
-        ).map(([mode, label]) => (
-          <Button key={mode} size="sm" variant="ghost" onClick={() => alignSelectedLayers(mode)}>
-            {label}
+    <div>
+      <PanelSection title="Selection">
+        <p className="mb-3 text-[12px] leading-relaxed text-[var(--color-ink-300)]">
+          {ids.length} layers selected.
+        </p>
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          <Button size="sm" onClick={groupSelectedLayers}>
+            Group
           </Button>
-        ))}
-      </div>
-      <Button variant="danger" size="sm" icon={<IconTrash size={14} />} onClick={() => removeLayers(ids)}>
-        Delete all
-      </Button>
-    </PanelSection>
+          <Button size="sm" variant="ghost" onClick={ungroupSelectedLayers}>
+            Ungroup
+          </Button>
+        </div>
+        <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-400)]">
+          Align
+        </p>
+        <div className="mb-3 grid grid-cols-3 gap-1">
+          {(
+            [
+              ['left', 'Left'],
+              ['center', 'Center'],
+              ['right', 'Right'],
+              ['top', 'Top'],
+              ['middle', 'Middle'],
+              ['bottom', 'Bottom'],
+            ] as const
+          ).map(([mode, label]) => (
+            <Button key={mode} size="sm" variant="ghost" onClick={() => alignSelectedLayers(mode)}>
+              {label}
+            </Button>
+          ))}
+        </div>
+        <Button variant="danger" size="sm" icon={<IconTrash size={14} />} onClick={() => removeLayers(ids)}>
+          Delete all
+        </Button>
+      </PanelSection>
+
+      <PanelSection title="Timing & Choreography">
+        <p className="mb-2.5 text-[11px] leading-relaxed text-[var(--color-ink-400)]">
+          One-click motion timing — no manual timeline dragging needed.
+        </p>
+        <div className="space-y-1.5">
+          <Button size="sm" fullWidth onClick={() => staggerSelectedLayers(0.18)}>
+            Stagger (+0.18s each)
+          </Button>
+          <Button size="sm" fullWidth onClick={sequenceSelectedLayers}>
+            Sequence (End-to-End)
+          </Button>
+          <Button size="sm" fullWidth onClick={matchSelectedDurations}>
+            Match End Times
+          </Button>
+          <Button size="sm" fullWidth variant="ghost" onClick={easyEaseSelected}>
+            Easy Ease Keyframes (F9)
+          </Button>
+        </div>
+      </PanelSection>
+    </div>
   );
 }
 
@@ -345,9 +423,12 @@ function LayerInspector({
   onToggleCursorMark: () => void;
 }) {
   const mode = useEditor((s) => s.mode);
+  const autoKey = useEditor((s) => s.autoKey);
+  const setAutoKey = useEditor((s) => s.setAutoKey);
   const updateLayer = useEditor((s) => s.updateLayer);
   const duplicateLayer = useEditor((s) => s.duplicateLayer);
   const removeLayers = useEditor((s) => s.removeLayers);
+  const tilt = layer.tilt ?? defaultTilt();
 
   return (
     <div>
@@ -360,14 +441,33 @@ function LayerInspector({
           onToggleCursorMark={onToggleCursorMark}
         />
       )}
-      {layer.type === 'video' && <AppScreenPanel layer={layer} />}
+      {layer.type === 'video' && layer.appScreen?.enabled && <AppScreenPanel layer={layer} />}
       {layer.type === 'frame' && <FrameLayerInspector layer={layer} />}
       {layer.type !== 'video' && layer.type !== 'audio' && <AttachToAppScreen layer={layer} />}
       {(layer.type === 'video' || layer.type === 'frame' || layer.type === 'image') && (
         <EffectsInspector layer={layer} />
       )}
 
-      <Collapsible title="Transform" defaultOpen>
+      <Collapsible
+        title="Transform"
+        defaultOpen={mode === 'advanced'}
+        accessory={
+          <Tooltip content="Auto-Key: record keyframes automatically as you adjust Transform">
+            <button
+              type="button"
+              aria-pressed={autoKey}
+              onClick={() => setAutoKey(!autoKey)}
+              className={
+                autoKey
+                  ? 'rounded-full border border-[rgba(248,113,113,0.45)] bg-[rgba(248,113,113,0.14)] px-2 py-0.5 text-[10px] font-semibold text-[#fca5a5]'
+                  : 'rounded-full border border-[var(--color-ink-700)] px-2 py-0.5 text-[10px] font-medium text-[var(--color-ink-400)] hover:text-white'
+              }
+            >
+              {autoKey ? '● Auto-Key' : 'Auto-Key'}
+            </button>
+          </Tooltip>
+        }
+      >
         <div className="grid grid-cols-2 gap-2">
           <Field label="X" inline={false}>
             <NumberInput
@@ -414,6 +514,50 @@ function LayerInspector({
             format={(v) => `${Math.round(v * 100)}%`}
           />
         </Field>
+        {layer.type !== 'audio' && (
+          <>
+            <Field label="3D Tilt">
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {TILT_PRESETS.map((preset) => (
+                  <Chip
+                    key={preset.id}
+                    active={
+                      Math.abs(tilt.x - preset.tilt.x) < 1 && Math.abs(tilt.y - preset.tilt.y) < 1
+                    }
+                    onClick={() => updateLayer(layer.id, { tilt: { ...preset.tilt } }, `3D Tilt · ${preset.label}`)}
+                  >
+                    {preset.label}
+                  </Chip>
+                ))}
+              </div>
+              <div className="space-y-1.5">
+                <Slider
+                  value={tilt.x}
+                  min={-35}
+                  max={35}
+                  step={1}
+                  onChange={(x) => updateLayer(layer.id, { tilt: { ...tilt, x } }, 'Tilt X', true)}
+                  format={(v) => `X ${Math.round(v)}°`}
+                />
+                <Slider
+                  value={tilt.y}
+                  min={-35}
+                  max={35}
+                  step={1}
+                  onChange={(y) => updateLayer(layer.id, { tilt: { ...tilt, y } }, 'Tilt Y', true)}
+                  format={(v) => `Y ${Math.round(v)}°`}
+                />
+              </div>
+            </Field>
+            <Field label="Blend mode">
+              <Select<BlendMode>
+                value={layer.blendMode ?? 'normal'}
+                options={BLEND_MODE_OPTIONS}
+                onChange={(blendMode) => updateLayer(layer.id, { blendMode }, 'Change blend mode')}
+              />
+            </Field>
+          </>
+        )}
       </Collapsible>
 
       {layer.type === 'video' && <VideoAppearance layer={layer} />}
@@ -424,10 +568,17 @@ function LayerInspector({
 
       <MotionInspector layer={layer} />
 
-      {layer.type === 'video' && <CameraInspector layer={layer} focusPickMode={focusPickMode} onToggleFocusPick={onToggleFocusPick} />}
+      {layer.type === 'video' && (
+        <CameraInspector
+          layer={layer}
+          defaultOpen={mode === 'advanced'}
+          focusPickMode={focusPickMode}
+          onToggleFocusPick={onToggleFocusPick}
+        />
+      )}
       {layer.type === 'video' && <CursorInspector layer={layer} />}
 
-      {mode === 'advanced' && <KeyframeInspector layer={layer} />}
+      <KeyframeInspector layer={layer} />
 
       <Collapsible title="Timing">
         <div className="grid grid-cols-2 gap-2">
@@ -486,23 +637,26 @@ function AppScreenPanel({ layer }: { layer: VideoLayer }) {
   );
   const [interactions, setInteractions] = useState<DetectedInteraction[]>(baseInteractions);
 
+  const layerRef = useRef(layer);
+  layerRef.current = layer;
+
   useEffect(() => {
     setInteractions(baseInteractions);
     let cancelled = false;
     void (async () => {
-      if (!asset || baseInteractions.length === 0) return;
+      if (!asset?.storageKey || baseInteractions.length === 0) return;
       const url = await getMediaUrl(asset.storageKey);
       if (!url || cancelled) return;
       const labeled = await labelDetectedInteractions(baseInteractions, {
         videoUrl: url,
-        layer,
+        layer: layerRef.current,
       });
       if (!cancelled) setInteractions(labeled);
     })();
     return () => {
       cancelled = true;
     };
-  }, [baseInteractions, asset, layer]);
+  }, [baseInteractions, asset?.storageKey, layer.id, layer.assetId]);
 
   const addPhoneFrame = (kind: 'phoneAndroid' | 'phone' | 'phoneGeneric' | 'browserDark') => {
     const frame = createFrameLayer(kind, {
@@ -537,8 +691,21 @@ function AppScreenPanel({ layer }: { layer: VideoLayer }) {
       };
       frame.scale = layer.scale;
     }
+    let updatedExisting = false;
     mutate('Add phone frame', (draft) => {
       const scene = draft.scenes[sceneIndex];
+      const existingFrame = scene.layers.find(
+        (l): l is FrameLayer => l.type === 'frame' && l.linkedLayerId === layer.id,
+      );
+      if (existingFrame) {
+        existingFrame.frame = { kind, url: existingFrame.frame.url };
+        existingFrame.name = frame.name;
+        existingFrame.size = frame.size;
+        existingFrame.position = frame.position;
+        existingFrame.scale = frame.scale;
+        updatedExisting = true;
+        return;
+      }
       const idx = scene.layers.findIndex((l) => l.id === layer.id);
       const video = scene.layers.find((l) => l.id === layer.id);
       if (video?.type === 'video') {
@@ -551,7 +718,12 @@ function AppScreenPanel({ layer }: { layer: VideoLayer }) {
       }
       scene.layers.splice(Math.max(0, idx), 0, frame);
     });
-    showToast('Phone frame added — app screen is nested inside the bezel.', 'success');
+    showToast(
+      updatedExisting
+        ? 'Phone frame updated.'
+        : 'Phone frame added — app screen is nested inside the bezel.',
+      'success',
+    );
   };
 
   const removePhoneFrames = () => {
@@ -898,6 +1070,17 @@ function FrameLayerInspector({ layer }: { layer: FrameLayer }) {
           onChange={(kind) => update(layer.id, { frame: { ...layer.frame, kind } }, 'Change frame type')}
         />
       </Field>
+      {(layer.frame.kind === 'browser' || layer.frame.kind === 'browserDark') && (
+        <Field label="Address bar">
+          <TextInput
+            value={layer.frame.url ?? ''}
+            placeholder="yourwebsite.com"
+            onChange={(e) =>
+              update(layer.id, { frame: { ...layer.frame, url: e.target.value } }, 'Change URL', true)
+            }
+          />
+        </Field>
+      )}
       <Field label="Link to App Screen" inline>
         <div className="flex justify-end">
           <Toggle
@@ -951,15 +1134,103 @@ function EffectsInspector({
   const updateLayer = useEditor((s) => s.updateLayer);
   const border = layer.border ?? defaultBorder();
   const glow = layer.glow ?? defaultGlow();
+  const effects = layer.effects ?? defaultEffects();
+  const mask = layer.mask ?? 'none';
   const blur = layer.motionBlur ?? 'off';
 
   const setBorder = (patch: Partial<BorderSpec>, label: string) =>
     updateLayer(layer.id, { border: { ...border, ...patch } }, label, true);
   const setGlow = (patch: Partial<GlowSpec>, label: string) =>
     updateLayer(layer.id, { glow: { ...glow, ...patch } }, label, true);
+  const setEffects = (patch: Partial<typeof effects>, label: string) =>
+    updateLayer(layer.id, { effects: { ...effects, ...patch } }, label, true);
 
   return (
-    <Collapsible title="Border & Glow">
+    <>
+      <Collapsible title="Effects & Looks">
+        <Field label="Color look">
+          <div className="flex flex-wrap gap-1.5">
+            {COLOR_LOOKS.map((preset) => (
+              <Chip
+                key={preset.id}
+                active={effects.look === preset.id}
+                onClick={() => updateLayer(layer.id, { effects: { ...preset.effects } }, `Look · ${preset.label}`)}
+              >
+                {preset.label}
+              </Chip>
+            ))}
+          </div>
+        </Field>
+        <Field label="Brightness">
+          <Slider
+            value={effects.brightness}
+            min={0.4}
+            max={1.8}
+            step={0.02}
+            onChange={(brightness) => setEffects({ brightness, look: 'custom' }, 'Brightness')}
+            format={(v) => `${Math.round(v * 100)}%`}
+          />
+        </Field>
+        <Field label="Contrast">
+          <Slider
+            value={effects.contrast}
+            min={0.5}
+            max={1.8}
+            step={0.02}
+            onChange={(contrast) => setEffects({ contrast, look: 'custom' }, 'Contrast')}
+            format={(v) => `${Math.round(v * 100)}%`}
+          />
+        </Field>
+        <Field label="Saturation">
+          <Slider
+            value={effects.saturation}
+            min={0}
+            max={2}
+            step={0.02}
+            onChange={(saturation) => setEffects({ saturation, look: 'custom' }, 'Saturation')}
+            format={(v) => `${Math.round(v * 100)}%`}
+          />
+        </Field>
+        <Field label="Blur">
+          <Slider
+            value={effects.blur}
+            min={0}
+            max={30}
+            step={0.5}
+            onChange={(b) => setEffects({ blur: b, look: 'custom' }, 'Blur')}
+            format={(v) => `${v.toFixed(1)}px`}
+          />
+        </Field>
+        {layer.type !== 'frame' && (
+          <Field label="Vignette">
+            <Slider
+              value={effects.vignette}
+              min={0}
+              max={1}
+              step={0.02}
+              onChange={(vignette) => setEffects({ vignette, look: 'custom' }, 'Vignette')}
+              format={(v) => `${Math.round(v * 100)}%`}
+            />
+          </Field>
+        )}
+        {layer.type !== 'frame' && (
+          <Field label="Mask shape">
+            <div className="flex flex-wrap gap-1.5">
+              {MASK_OPTIONS.map((opt) => (
+                <Chip
+                  key={opt.id}
+                  active={mask === opt.id}
+                  onClick={() => updateLayer(layer.id, { mask: opt.id as MaskShape }, `Mask · ${opt.label}`)}
+                >
+                  {opt.label}
+                </Chip>
+              ))}
+            </div>
+          </Field>
+        )}
+      </Collapsible>
+
+      <Collapsible title="Border & Glow">
       <Field label="Border">
         <div className="mb-2 flex flex-wrap gap-1.5">
           {[
@@ -1043,6 +1314,7 @@ function EffectsInspector({
         </Field>
       )}
     </Collapsible>
+    </>
   );
 }
 
@@ -1147,6 +1419,66 @@ function VideoQuickActions({
     }
   };
 
+  const applyClickPack = async (pack: AutoTapPackId) => {
+    let cursor = asset?.recording?.cursor ?? [];
+    if (!cursor.length && asset) {
+      showToast('No click data yet — scanning video…', 'info');
+      const url = await getMediaUrl(asset.storageKey);
+      if (!url) {
+        showToast('Could not load video for click detection.', 'error');
+        return;
+      }
+      try {
+        const result = await detectInteractionsFromVideo(url, {
+          duration: layer.duration || asset.duration || 5,
+          crop: cropAtTime(layer, 0),
+          sampleInterval: Math.min(0.22, Math.max(0.12, (layer.duration || 5) / 40)),
+        });
+        if (result.tapCount === 0) {
+          showToast(result.message + ' Use Add Click Ripple or Mark path.', 'info');
+          return;
+        }
+        setCursorSamples(layer.assetId, result.events, {
+          inferred: true,
+          label: 'Detect clicks from video',
+        });
+        cursor = result.events;
+      } catch {
+        showToast('Click detection failed. Use Mark path or Add Cursor Click.', 'error');
+        return;
+      }
+    }
+    if (!cursor.length) {
+      showToast('No clicks found yet. Use Mark path or Add Cursor Click.', 'info');
+      return;
+    }
+    const layout = videoLayoutRect(layer, asset, project.canvas);
+    const result = buildAutoTapPack(layer, cursor, pack, {
+      width: layout.frameW,
+      height: layout.frameH,
+    });
+    if (result.layers.length === 0) {
+      showToast('No clicks landed inside the visible video area.', 'info');
+      return;
+    }
+    mutate(`Auto Clicks · ${pack}`, (draft) => {
+      const scene = draft.scenes[sceneIndex];
+      const video = scene.layers.find((l) => l.id === layer.id);
+      if (video?.type === 'video' && result.focusPoints.length) {
+        video.camera.focusPoints = [
+          ...video.camera.focusPoints.filter((p) => !p.auto),
+          ...result.focusPoints,
+        ].sort((a, b) => a.time - b.time);
+        if (video.camera.mode === 'none') video.camera.mode = 'smoothFocus';
+      }
+      scene.layers.push(...result.layers);
+    });
+    showToast(
+      `Added ${result.layers.length} click animation${result.layers.length === 1 ? '' : 's'}.`,
+      'success',
+    );
+  };
+
   const makeBeautiful = () => {
     const result = autoDesign(layer, asset, project.canvas);
     mutate('Make it beautiful', (draft) => {
@@ -1186,30 +1518,95 @@ function VideoQuickActions({
     showToast(`Created ${points.length} camera move${points.length === 1 ? '' : 's'} from your clicks.`, 'success');
   };
 
+  const appScreenActive = isAppScreenActive(layer);
+
   return (
-    <PanelSection title="Video">
-      <div className="space-y-2">
-        <p className="text-[11px] text-[var(--color-ink-500)]">
-          Source · <span className="text-[var(--color-ink-300)]">{sourceLabel}</span>
-          {inferred ? ' · taps need review' : null}
-          {sourceLabel === 'Imported' && !hasCursorData
-            ? ' · Detect Taps or Mark path'
-            : null}
-        </p>
-        <Button
-          variant="primary"
-          size="md"
-          fullWidth
-          icon={<IconSparkle size={15} />}
-          onClick={makeBeautiful}
-        >
-          Make It Beautiful
-        </Button>
+    <div>
+      <PanelSection title="Quick Actions">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <StatusPill tone="muted">{sourceLabel}</StatusPill>
+            {hasCursorData && (
+              <StatusPill tone={inferred ? 'warn' : 'ok'}>
+                {clickCount} tap{clickCount === 1 ? '' : 's'}
+                {inferred ? ' · review' : ''}
+              </StatusPill>
+            )}
+          </div>
+          <Button
+            variant="primary"
+            size="md"
+            fullWidth
+            icon={<IconSparkle size={15} />}
+            onClick={makeBeautiful}
+          >
+            Make It Beautiful
+          </Button>
 
-        <Button size="sm" fullWidth onClick={() => openAppScreenCrop(layer.id)}>
-          Crop App Screen
-        </Button>
+          <Button size="sm" fullWidth onClick={() => openAppScreenCrop(layer.id)}>
+            {appScreenActive ? 'Edit App Crop' : 'Crop App Screen'}
+          </Button>
 
+          <div className="pt-1">
+            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-400)]">
+              Compositions
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {COMPOSITION_PRESETS.map((preset) => (
+                <Tooltip key={preset.id} content={preset.description}>
+                  <span>
+                    <Chip
+                      active={activeComposition === preset.id}
+                      onClick={() => {
+                        const result = preset.apply(layer, project.canvas);
+                        const cursor = asset?.recording?.cursor ?? [];
+                        if (
+                          (result.layer.camera.mode === 'followClicks' ||
+                            result.layer.camera.mode === 'smoothFocus') &&
+                          result.layer.camera.focusPoints.length === 0 &&
+                          cursor.some((event) => event.down)
+                        ) {
+                          result.layer.camera.focusPoints = buildFocusPointsFromClicks(
+                            result.layer,
+                            cursor,
+                            { zoom: result.layer.camera.zoom },
+                          );
+                        }
+                        mutate(`Apply ${preset.name}`, (draft) => {
+                          const scene = draft.scenes[sceneIndex];
+                          const index = scene.layers.findIndex((l) => l.id === layer.id);
+                          if (index === -1) return;
+                          scene.layers[index] = {
+                            ...result.layer,
+                            id: layer.id,
+                            start: layer.start,
+                            duration: layer.duration,
+                          };
+                          if (result.background) scene.background = result.background;
+                        });
+                        setActiveComposition(preset.id);
+                        // Entrance animations start at opacity 0 — scrub past them so
+                        // the recording is visible immediately.
+                        const inDur = result.layer.motion.entranceDuration || 0.5;
+                        useEditor.getState().setPlayhead(layer.start + Math.min(inDur * 0.85, 0.7));
+                        useEditor.getState().pause();
+                        showToast(`${preset.name} applied.`, 'success');
+                      }}
+                    >
+                      {preset.name}
+                    </Chip>
+                  </span>
+                </Tooltip>
+              ))}
+            </div>
+          </div>
+        </div>
+      </PanelSection>
+
+      <Collapsible
+        title="Taps & Interactions"
+        defaultOpen={focusPickMode || cursorMarkMode || inferred}
+      >
         <div className="flex gap-2">
           <Tooltip
             content={
@@ -1292,86 +1689,68 @@ function VideoQuickActions({
             </Button>
           )}
         </div>
-        <Button
-          size="sm"
-          fullWidth
-          onClick={() => {
-            const playhead = useEditor.getState().playhead;
-            const tap = createManualTap(
-              layer.id,
-              { x: 0, y: 0 },
-              Math.max(0, playhead - layer.start),
-              layer.start,
-            );
-            mutate('Add Interaction', (draft) => {
-              draft.scenes[sceneIndex].layers.push(tap);
-            });
-            showToast('Interaction marker added. Drag it onto the UI element.', 'success');
-          }}
-        >
-          Add Interaction
-        </Button>
-        {hasCursorData && (
-          <p className="text-[11px] text-[var(--color-ink-500)]">
-            {sampleCount} samples · {clickCount} click{clickCount === 1 ? '' : 's'}
-          </p>
-        )}
-
-        <div className="pt-1">
-          <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-400)]">
-            Compositions
+        <div className="space-y-1.5 pt-1">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-400)]">
+            Auto Click Packs
           </p>
           <div className="flex flex-wrap gap-1.5">
-            {COMPOSITION_PRESETS.map((preset) => (
-              <Tooltip key={preset.id} content={preset.description}>
+            {AUTO_TAP_PACKS.map((pack) => (
+              <Tooltip key={pack.id} content={pack.description}>
                 <span>
-                  <Chip
-                    active={activeComposition === preset.id}
-                    onClick={() => {
-                      const result = preset.apply(layer, project.canvas);
-                      const cursor = asset?.recording?.cursor ?? [];
-                      if (
-                        (result.layer.camera.mode === 'followClicks' ||
-                          result.layer.camera.mode === 'smoothFocus') &&
-                        result.layer.camera.focusPoints.length === 0 &&
-                        cursor.some((event) => event.down)
-                      ) {
-                        result.layer.camera.focusPoints = buildFocusPointsFromClicks(
-                          result.layer,
-                          cursor,
-                          { zoom: result.layer.camera.zoom },
-                        );
-                      }
-                      mutate(`Apply ${preset.name}`, (draft) => {
-                        const scene = draft.scenes[sceneIndex];
-                        const index = scene.layers.findIndex((l) => l.id === layer.id);
-                        if (index === -1) return;
-                        scene.layers[index] = {
-                          ...result.layer,
-                          id: layer.id,
-                          start: layer.start,
-                          duration: layer.duration,
-                        };
-                        if (result.background) scene.background = result.background;
-                      });
-                      setActiveComposition(preset.id);
-                      // Entrance animations start at opacity 0 — scrub past them so
-                      // the recording is visible immediately.
-                      const inDur = result.layer.motion.entranceDuration || 0.5;
-                      useEditor.getState().setPlayhead(layer.start + Math.min(inDur * 0.85, 0.7));
-                      useEditor.getState().pause();
-                      showToast(`${preset.name} applied.`, 'success');
-                    }}
-                  >
-                    {preset.name}
-                  </Chip>
+                  <Chip onClick={() => void applyClickPack(pack.id)}>{pack.label}</Chip>
                 </span>
               </Tooltip>
             ))}
           </div>
         </div>
-      </div>
-    </PanelSection>
+
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            size="sm"
+            fullWidth
+            onClick={() => {
+              const playhead = useEditor.getState().playhead;
+              const tap = createManualTap(
+                layer.id,
+                { x: 0, y: 0 },
+                Math.max(0, playhead - layer.start),
+                layer.start,
+              );
+              mutate('Add Click Ripple', (draft) => {
+                draft.scenes[sceneIndex].layers.push(tap);
+              });
+              showToast('Click Ripple added. Drag it onto the button.', 'success');
+            }}
+          >
+            Add Ripple
+          </Button>
+          <Button
+            size="sm"
+            fullWidth
+            onClick={() => {
+              const playhead = useEditor.getState().playhead;
+              const click = createManualCursorClick(
+                layer.id,
+                { x: 0, y: 0 },
+                Math.max(0, playhead - layer.start),
+                layer.start,
+              );
+              mutate('Add Cursor Click', (draft) => {
+                draft.scenes[sceneIndex].layers.push(click);
+              });
+              showToast('Cursor Click added. Drag it onto any button or link.', 'success');
+            }}
+          >
+            Add Cursor Click
+          </Button>
+        </div>
+        {hasCursorData && (
+          <p className="text-[11px] text-[var(--color-ink-400)]">
+            {sampleCount} samples · {clickCount} click{clickCount === 1 ? '' : 's'}
+          </p>
+        )}
+      </Collapsible>
+    </div>
   );
 }
 
@@ -1590,28 +1969,36 @@ function VideoAppearance({ layer }: { layer: VideoLayer }) {
           <div className="grid grid-cols-2 gap-2">
             <NumberInput
               value={layer.crop.x * 100}
-              onChange={(v) => update(layer.id, { crop: { ...layer.crop, x: v / 100 } }, 'Crop clip', true)}
+              onChange={(v) =>
+                update(layer.id, { crop: normalizeCrop({ ...layer.crop, x: v / 100 }) }, 'Crop clip', true)
+              }
               min={0}
               max={90}
               suffix="L%"
             />
             <NumberInput
               value={layer.crop.width * 100}
-              onChange={(v) => update(layer.id, { crop: { ...layer.crop, width: v / 100 } }, 'Crop clip', true)}
+              onChange={(v) =>
+                update(layer.id, { crop: normalizeCrop({ ...layer.crop, width: v / 100 }) }, 'Crop clip', true)
+              }
               min={10}
               max={100}
               suffix="W%"
             />
             <NumberInput
               value={layer.crop.y * 100}
-              onChange={(v) => update(layer.id, { crop: { ...layer.crop, y: v / 100 } }, 'Crop clip', true)}
+              onChange={(v) =>
+                update(layer.id, { crop: normalizeCrop({ ...layer.crop, y: v / 100 }) }, 'Crop clip', true)
+              }
               min={0}
               max={90}
               suffix="T%"
             />
             <NumberInput
               value={layer.crop.height * 100}
-              onChange={(v) => update(layer.id, { crop: { ...layer.crop, height: v / 100 } }, 'Crop clip', true)}
+              onChange={(v) =>
+                update(layer.id, { crop: normalizeCrop({ ...layer.crop, height: v / 100 }) }, 'Crop clip', true)
+              }
               min={10}
               max={100}
               suffix="H%"
@@ -1675,8 +2062,9 @@ function ReplaceMediaButton({ layer }: { layer: VideoLayer }) {
                     target.assetId = asset.id;
                     target.name = asset.name;
                     const dur = asset.duration > 0.2 ? asset.duration : target.duration;
-                    target.duration = Math.min(target.duration, dur);
-                    target.trimEnd = Math.min(target.trimEnd, dur);
+                    if (target.trimStart >= dur) target.trimStart = 0;
+                    target.duration = Math.min(target.duration, Math.max(0.1, dur - target.trimStart));
+                    target.trimEnd = Math.min(dur, target.trimStart + target.duration * target.playbackRate);
                   }
                 }
               });
@@ -1882,10 +2270,12 @@ const CAMERA_OPTIONS: { id: CameraMode; label: string }[] = [
 
 function CameraInspector({
   layer,
+  defaultOpen = false,
   focusPickMode,
   onToggleFocusPick,
 }: {
   layer: VideoLayer;
+  defaultOpen?: boolean;
   focusPickMode: boolean;
   onToggleFocusPick: () => void;
 }) {
@@ -1899,7 +2289,7 @@ function CameraInspector({
   const needsCursor = layer.camera.mode === 'followCursor' || layer.camera.mode === 'dynamic';
 
   return (
-    <Collapsible title="Camera" defaultOpen accessory={<IconCamera size={13} className="text-[var(--color-ink-500)]" />}>
+    <Collapsible title="Camera" defaultOpen={defaultOpen} accessory={<IconCamera size={13} className="text-[var(--color-ink-400)]" />}>
       <Field label="Mode">
         <Select
           value={layer.camera.mode}
@@ -2194,6 +2584,62 @@ function TextInspector({ layer }: { layer: TextLayer }) {
           suffix="px"
         />
       </Field>
+      <Field label="Background pill" inline>
+        <div className="flex justify-end">
+          <Toggle
+            label="Background pill"
+            checked={Boolean(layer.background)}
+            onChange={(on) =>
+              update(
+                layer.id,
+                {
+                  background: on
+                    ? { color: '#22D3EE', padding: 20, radius: 16 }
+                    : undefined,
+                },
+                on ? 'Enable text pill' : 'Disable text pill',
+              )
+            }
+          />
+        </div>
+      </Field>
+      {layer.background && (
+        <div className="space-y-2 rounded-[8px] bg-[var(--color-ink-900)] p-2.5">
+          <Field label="Pill colour">
+            <ColorSwatch
+              label="Pill colour"
+              value={layer.background.color}
+              onChange={(color) =>
+                update(layer.id, { background: { ...layer.background!, color } }, 'Pill colour', true)
+              }
+            />
+          </Field>
+          <Field label="Padding">
+            <Slider
+              value={layer.background.padding}
+              min={4}
+              max={64}
+              step={2}
+              onChange={(padding) =>
+                update(layer.id, { background: { ...layer.background!, padding } }, 'Pill padding', true)
+              }
+              format={(v) => `${Math.round(v)}px`}
+            />
+          </Field>
+          <Field label="Roundness">
+            <Slider
+              value={layer.background.radius}
+              min={0}
+              max={999}
+              step={4}
+              onChange={(radius) =>
+                update(layer.id, { background: { ...layer.background!, radius } }, 'Pill radius', true)
+              }
+              format={(v) => `${Math.round(v)}px`}
+            />
+          </Field>
+        </div>
+      )}
     </Collapsible>
   );
 }
@@ -2289,6 +2735,8 @@ function CalloutInspector({ layer }: { layer: CalloutLayer }) {
         <Select
           value={layer.callout}
           options={[
+            { id: 'clickRipple', label: 'Click Ripple' },
+            { id: 'cursorClick', label: 'Cursor Click' },
             { id: 'circle', label: 'Circle' },
             { id: 'roundedRect', label: 'Rounded rectangle' },
             { id: 'highlight', label: 'Highlight' },
@@ -2393,18 +2841,50 @@ const KEYFRAME_PROPERTIES: { id: AnimatableProperty; label: string; get: (l: Lay
   { id: 'cornerRadius', label: 'Corner radius', get: (l) => ('cornerRadius' in l ? l.cornerRadius : 0) },
 ];
 
+const KEYFRAME_EASING_OPTIONS: { id: EasingName; label: string }[] = [
+  { id: 'easeInOut', label: 'Easy Ease' },
+  { id: 'smooth', label: 'Smooth' },
+  { id: 'spring', label: 'Spring' },
+  { id: 'bounce', label: 'Bounce' },
+  { id: 'elastic', label: 'Elastic' },
+  { id: 'linear', label: 'Linear' },
+];
+
 function KeyframeInspector({ layer }: { layer: Layer }) {
+  const autoKey = useEditor((s) => s.autoKey);
+  const setAutoKey = useEditor((s) => s.setAutoKey);
   const addKeyframe = useEditor((s) => s.addKeyframe);
   const removeKeyframe = useEditor((s) => s.removeKeyframe);
+  const updateKeyframeEasing = useEditor((s) => s.updateKeyframeEasing);
+  const easyEaseSelected = useEditor((s) => s.easyEaseSelected);
   const setPlayhead = useEditor((s) => s.setPlayhead);
   const playhead = useEditor((s) => s.playhead);
   const canvas = useEditor((s) => s.project.canvas);
+  const [selectedKf, setSelectedKf] = useState<{ prop: AnimatableProperty; id: string } | null>(null);
+
+  const hasAny = Object.values(layer.keyframes).some((t) => (t?.length ?? 0) > 0);
+  const activeKf =
+    selectedKf &&
+    layer.keyframes[selectedKf.prop]?.find((k) => k.id === selectedKf.id);
 
   return (
-    <Collapsible title="Animate" accessory={<IconKeyframe size={12} className="text-[var(--color-ink-500)]" />}>
+    <Collapsible title="Keyframes" accessory={<IconKeyframe size={12} className="text-[var(--color-ink-400)]" />}>
+      <div className="flex gap-1.5">
+        <Button
+          size="sm"
+          fullWidth
+          variant={autoKey ? 'accentGhost' : 'secondary'}
+          onClick={() => setAutoKey(!autoKey)}
+        >
+          {autoKey ? '● Auto-Key On' : 'Turn On Auto-Key'}
+        </Button>
+        <Button size="sm" disabled={!hasAny} onClick={easyEaseSelected}>
+          Easy Ease
+        </Button>
+      </div>
       <p className="text-[11px] leading-relaxed text-[var(--color-ink-400)]">
-        Add a keyframe to take manual control of a property. Keyframes override the motion preset
-        for that property only.
+        Turn on Auto-Key, scrub the timeline, and move/scale/fade to animate automatically — or
+        press <kbd className="rounded bg-white/10 px-1">F9</kbd> to smooth keyframes.
       </p>
       {KEYFRAME_PROPERTIES.map((prop) => {
         const track = layer.keyframes[prop.id] ?? [];
@@ -2436,10 +2916,20 @@ function KeyframeInspector({ layer }: { layer: Layer }) {
                   <button
                     key={kf.id}
                     type="button"
-                    onDoubleClick={() => removeKeyframe(layer.id, prop.id, kf.id)}
-                    onClick={() => setPlayhead(layer.start + kf.time)}
-                    title="Click to jump here, double-click to remove"
-                    className="tabular rounded-[5px] bg-[var(--color-ink-900)] px-1.5 py-0.5 text-[10.5px] text-[var(--color-ink-300)] transition-colors hover:text-white"
+                    onDoubleClick={() => {
+                      removeKeyframe(layer.id, prop.id, kf.id);
+                      if (selectedKf?.id === kf.id) setSelectedKf(null);
+                    }}
+                    onClick={() => {
+                      setPlayhead(layer.start + kf.time);
+                      setSelectedKf({ prop: prop.id, id: kf.id });
+                    }}
+                    title="Click to jump & pick easing, double-click to remove"
+                    className={`tabular rounded-[5px] border px-1.5 py-0.5 text-[10.5px] transition-colors ${
+                      selectedKf?.id === kf.id
+                        ? 'border-[var(--color-accent)] bg-[rgba(34,211,238,0.12)] text-[var(--color-accent)]'
+                        : 'border-transparent bg-[var(--color-ink-900)] text-[var(--color-ink-300)] hover:text-white'
+                    }`}
                   >
                     {kf.time.toFixed(2)}s · {kf.value.toFixed(2)}
                   </button>
@@ -2449,6 +2939,17 @@ function KeyframeInspector({ layer }: { layer: Layer }) {
           </div>
         );
       })}
+      {selectedKf && activeKf && (
+        <div className="rounded-[7px] border border-[var(--color-ink-700)] bg-[var(--color-ink-900)] p-2">
+          <Field label={`Easing (${selectedKf.prop} @ ${activeKf.time.toFixed(2)}s)`}>
+            <Select<EasingName>
+              value={activeKf.easing}
+              options={KEYFRAME_EASING_OPTIONS}
+              onChange={(easing) => updateKeyframeEasing(layer.id, selectedKf.prop, selectedKf.id, easing)}
+            />
+          </Field>
+        </div>
+      )}
       <StatusPill tone="muted">Playhead at {Math.max(0, playhead - layer.start).toFixed(2)}s</StatusPill>
     </Collapsible>
   );

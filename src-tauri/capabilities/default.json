@@ -14,11 +14,16 @@
     "opener:default",
     "dialog:default",
     "fs:default",
+    "fs:allow-read-file",
+    "fs:allow-write-file",
+    "fs:allow-remove",
+    "fs:allow-temp-read",
+    "fs:allow-temp-write",
     "fs:allow-appdata-read-recursive",
     "fs:allow-appdata-write-recursive",
     {
       "identifier": "fs:scope",
-      "allow": ["$APPDATA/**", "$VIDEO/**", "$DOCUMENT/**", "$DOWNLOAD/**", "$DESKTOP/**"]
+      "allow": ["$APPDATA/**", "$VIDEO/**", "$DOCUMENT/**", "$DOWNLOAD/**", "$DESKTOP/**", "$TEMP/motiondeck-*"]
     }
   ]
 }

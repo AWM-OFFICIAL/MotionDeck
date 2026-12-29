@@ -45,23 +45,39 @@ export function snapPosition(
   let sx = x;
   let sy = y;
 
-  const targetsX = [0, -canvas.width / 2 + halfW, canvas.width / 2 - halfW];
-  const targetsY = [0, -canvas.height / 2 + halfH, canvas.height / 2 - halfH];
+  const targetsX: Array<{ pos: number; guideAt: number }> = [
+    { pos: 0, guideAt: 0 },
+    { pos: -canvas.width / 2 + halfW, guideAt: -canvas.width / 2 },
+    { pos: canvas.width / 2 - halfW, guideAt: canvas.width / 2 },
+  ];
+  const targetsY: Array<{ pos: number; guideAt: number }> = [
+    { pos: 0, guideAt: 0 },
+    { pos: -canvas.height / 2 + halfH, guideAt: -canvas.height / 2 },
+    { pos: canvas.height / 2 - halfH, guideAt: canvas.height / 2 },
+  ];
 
   for (const peer of peers) {
-    targetsX.push(peer.cx, peer.left + halfW, peer.right - halfW);
-    targetsY.push(peer.cy, peer.top + halfH, peer.bottom - halfH);
+    targetsX.push(
+      { pos: peer.cx, guideAt: peer.cx },
+      { pos: peer.left + halfW, guideAt: peer.left },
+      { pos: peer.right - halfW, guideAt: peer.right },
+    );
+    targetsY.push(
+      { pos: peer.cy, guideAt: peer.cy },
+      { pos: peer.top + halfH, guideAt: peer.top },
+      { pos: peer.bottom - halfH, guideAt: peer.bottom },
+    );
   }
 
   let bestDx = THRESHOLD + 1;
   let bestX = x;
   let guideX: number | null = null;
   for (const t of targetsX) {
-    const d = Math.abs(x - t);
+    const d = Math.abs(x - t.pos);
     if (d < bestDx) {
       bestDx = d;
-      bestX = t;
-      guideX = t;
+      bestX = t.pos;
+      guideX = t.guideAt;
     }
   }
   if (bestDx <= THRESHOLD && guideX !== null) {
@@ -73,11 +89,11 @@ export function snapPosition(
   let bestY = y;
   let guideY: number | null = null;
   for (const t of targetsY) {
-    const d = Math.abs(y - t);
+    const d = Math.abs(y - t.pos);
     if (d < bestDy) {
       bestDy = d;
-      bestY = t;
-      guideY = t;
+      bestY = t.pos;
+      guideY = t.guideAt;
     }
   }
   if (bestDy <= THRESHOLD && guideY !== null) {

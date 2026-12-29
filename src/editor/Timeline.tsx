@@ -66,9 +66,11 @@ interface DragState {
 export function Timeline() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const headersScrollRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
   const scene = useEditor((s) => s.project.scenes[s.activeSceneIndex]);
+  const assets = useEditor((s) => s.project.assets);
   const playhead = useEditor((s) => s.playhead);
   const pxPerSecond = useEditor((s) => s.timelinePxPerSecond);
   const setPxPerSecond = useEditor((s) => s.setTimelinePxPerSecond);
@@ -78,7 +80,19 @@ export function Timeline() {
   const updateLayer = useEditor((s) => s.updateLayer);
   const removeLayers = useEditor((s) => s.removeLayers);
   const splitLayer = useEditor((s) => s.splitLayerAtPlayhead);
+  const autoKey = useEditor((s) => s.autoKey);
+  const setAutoKey = useEditor((s) => s.setAutoKey);
+  const easyEaseSelected = useEditor((s) => s.easyEaseSelected);
+  const staggerSelectedLayers = useEditor((s) => s.staggerSelectedLayers);
   const mode = useEditor((s) => s.mode);
+
+  const hasSelectedKeyframes = useMemo(
+    () =>
+      scene.layers.some(
+        (l) => selectedIds.includes(l.id) && Object.values(l.keyframes).some((t) => (t?.length ?? 0) > 0),
+      ),
+    [scene.layers, selectedIds],
+  );
 
   const duration = useMemo(
     () => Math.max(scene.duration, ...scene.layers.map((l) => l.start + l.duration), 2),
@@ -142,24 +156,50 @@ export function Timeline() {
       }
 
       if (drag.kind === 'trimStart') {
-        const rawStart = clamp(drag.origStart + deltaSeconds, 0, drag.origStart + drag.origDuration - 0.15);
+        const rate = layer.type === 'video' ? Math.max(layer.playbackRate, 0.01) : 1;
+        const minDeltaForTrim =
+          layer.type === 'video' || layer.type === 'audio' ? -drag.origTrimStart / rate : -Infinity;
+        const rawStart = clamp(
+          drag.origStart + Math.max(deltaSeconds, minDeltaForTrim),
+          0,
+          drag.origStart + drag.origDuration - 0.15,
+        );
         const start = e.shiftKey ? rawStart : snap(rawStart, threshold);
-        const delta = start - drag.origStart;
-        const patch: Partial<Layer> & { trimStart?: number } = {
-          start,
-          duration: drag.origDuration - delta,
+        const clampedStart = Math.max(drag.origStart + minDeltaForTrim, start);
+        const delta = clampedStart - drag.origStart;
+        const nextDuration = Math.max(0.15, drag.origDuration - delta);
+        const patch: Partial<Layer> & { trimStart?: number; trimEnd?: number } = {
+          start: clampedStart,
+          duration: nextDuration,
         };
         // Trimming the head of a media clip must advance its in-point too.
         if (layer.type === 'video' || layer.type === 'audio') {
-          patch.trimStart = Math.max(0, drag.origTrimStart + delta);
+          const nextTrimStart = Math.max(0, drag.origTrimStart + delta * rate);
+          patch.trimStart = nextTrimStart;
+          patch.trimEnd = nextTrimStart + nextDuration * rate;
         }
         updateLayer(drag.layerId, patch as Partial<Layer>, 'Trim clip', true);
         return;
       }
 
       const rawEnd = Math.max(drag.origStart + 0.15, drag.origStart + drag.origDuration + deltaSeconds);
-      const end = e.shiftKey ? rawEnd : snap(rawEnd, threshold);
-      updateLayer(drag.layerId, { duration: end - drag.origStart }, 'Trim clip', true);
+      const snappedEnd = e.shiftKey ? rawEnd : snap(rawEnd, threshold);
+      let nextDuration = Math.max(0.15, snappedEnd - drag.origStart);
+      if (layer.type === 'video' || layer.type === 'audio') {
+        const rate = layer.type === 'video' ? Math.max(layer.playbackRate, 0.01) : 1;
+        const asset = assets.find((a) => a.id === layer.assetId);
+        if (asset && asset.duration > 0) {
+          const maxDuration = Math.max(0.15, (asset.duration - layer.trimStart) / rate);
+          nextDuration = Math.min(nextDuration, maxDuration);
+        }
+        const patch: Partial<Layer> & { trimEnd?: number } = {
+          duration: nextDuration,
+          trimEnd: layer.trimStart + nextDuration * rate,
+        };
+        updateLayer(drag.layerId, patch as Partial<Layer>, 'Trim clip', true);
+        return;
+      }
+      updateLayer(drag.layerId, { duration: nextDuration }, 'Trim clip', true);
     };
 
     const up = () => setDrag(null);
@@ -169,7 +209,7 @@ export function Timeline() {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
     };
-  }, [drag, duration, pxPerSecond, scene.layers, updateLayer]);
+  }, [drag, duration, pxPerSecond, scene.layers, assets, updateLayer]);
 
   /* ------------------------------------------------------------ ruler */
 
@@ -205,6 +245,53 @@ export function Timeline() {
           <IconTrash size={15} />
         </IconButton>
 
+        <div className="mx-2 h-4 w-px bg-[var(--color-ink-700)]" />
+
+        <Tooltip content="Auto-Key: record keyframes automatically when you move, scale, rotate, or fade">
+          <button
+            type="button"
+            aria-pressed={autoKey}
+            onClick={() => setAutoKey(!autoKey)}
+            className={clsx(
+              'inline-flex h-6 items-center gap-1.5 rounded-[6px] border px-2 text-[11px] font-medium transition-colors',
+              autoKey
+                ? 'border-[rgba(248,113,113,0.5)] bg-[rgba(248,113,113,0.14)] text-[#fca5a5]'
+                : 'border-[var(--color-ink-700)] text-[var(--color-ink-300)] hover:border-[var(--color-ink-500)] hover:text-white',
+            )}
+          >
+            <span
+              className={clsx(
+                'h-2 w-2 rounded-full',
+                autoKey ? 'animate-pulse-rec bg-[var(--color-danger)]' : 'bg-[var(--color-ink-500)]',
+              )}
+            />
+            Auto-Key
+          </button>
+        </Tooltip>
+
+        <Tooltip content="Smooth all selected keyframes (F9)">
+          <button
+            type="button"
+            disabled={!hasSelectedKeyframes}
+            onClick={easyEaseSelected}
+            className="h-6 rounded-[6px] border border-[var(--color-ink-700)] px-2 text-[11px] font-medium text-[var(--color-ink-200)] transition-colors hover:border-[var(--color-ink-500)] hover:text-white disabled:pointer-events-none disabled:opacity-40"
+          >
+            Easy Ease
+          </button>
+        </Tooltip>
+
+        {selectedIds.length >= 2 && (
+          <Tooltip content="Cascade selected layers by 0.18s each">
+            <button
+              type="button"
+              onClick={() => staggerSelectedLayers(0.18)}
+              className="h-6 rounded-[6px] border border-[rgba(34,211,238,0.35)] bg-[rgba(34,211,238,0.08)] px-2 text-[11px] font-medium text-[var(--color-accent)] transition-colors hover:bg-[rgba(34,211,238,0.16)]"
+            >
+              Stagger
+            </button>
+          </Tooltip>
+        )}
+
         <div className="flex-1" />
 
         <span className="text-[11px] text-[var(--color-ink-500)]">Zoom</span>
@@ -227,7 +314,11 @@ export function Timeline() {
           style={{ width: HEADER_WIDTH }}
         >
           <div className="hairline-b" style={{ height: RULER_HEIGHT }} />
-          <div className="overflow-y-auto" style={{ maxHeight: `calc(100% - ${RULER_HEIGHT}px)` }}>
+          <div
+            ref={headersScrollRef}
+            className="overflow-y-hidden"
+            style={{ maxHeight: `calc(100% - ${RULER_HEIGHT}px)` }}
+          >
             {scene.layers.length === 0 && (
               <p className="px-3 py-4 text-[11.5px] leading-relaxed text-[var(--color-ink-500)]">
                 Record or import to add your first clip.
@@ -256,7 +347,12 @@ export function Timeline() {
                       e.stopPropagation();
                       updateLayer(layer.id, { hidden: !layer.hidden }, 'Toggle visibility');
                     }}
-                    className="shrink-0 text-[var(--color-ink-500)] opacity-0 transition-opacity hover:text-white group-hover:opacity-100 focus-visible:opacity-100"
+                    className={clsx(
+                      'shrink-0 transition-opacity hover:text-white',
+                      layer.hidden
+                        ? 'text-[var(--color-warn)] opacity-100'
+                        : 'text-[var(--color-ink-400)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
+                    )}
                   >
                     {layer.hidden ? <IconEyeOff size={13} /> : <IconEye size={13} />}
                   </button>
@@ -267,7 +363,12 @@ export function Timeline() {
                       e.stopPropagation();
                       updateLayer(layer.id, { locked: !layer.locked }, 'Toggle lock');
                     }}
-                    className="shrink-0 text-[var(--color-ink-500)] opacity-0 transition-opacity hover:text-white group-hover:opacity-100 focus-visible:opacity-100"
+                    className={clsx(
+                      'shrink-0 transition-opacity hover:text-white',
+                      layer.locked
+                        ? 'text-[var(--color-warn)] opacity-100'
+                        : 'text-[var(--color-ink-400)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
+                    )}
                   >
                     {layer.locked ? <IconLock size={13} /> : <IconUnlock size={13} />}
                   </button>
@@ -278,7 +379,15 @@ export function Timeline() {
         </div>
 
         {/* tracks */}
-        <div ref={scrollRef} className="relative min-w-0 flex-1 overflow-auto">
+        <div
+          ref={scrollRef}
+          className="relative min-w-0 flex-1 overflow-auto"
+          onScroll={(e) => {
+            if (headersScrollRef.current) {
+              headersScrollRef.current.scrollTop = e.currentTarget.scrollTop;
+            }
+          }}
+        >
           <div ref={trackRef} className="relative" style={{ width: contentWidth }}>
             {/* ruler */}
             <div
@@ -372,7 +481,7 @@ function Clip({
   const left = layer.start * pxPerSecond;
   const width = Math.max(14, layer.duration * pxPerSecond);
   const keyframeEntries = showKeyframes
-    ? (Object.entries(layer.keyframes) as [AnimatableProperty, { id: string; time: number }[]][])
+    ? (Object.entries(layer.keyframes) as [AnimatableProperty, { id: string; time: number; easing: string }[]][])
     : [];
 
   const motionBands: { label: string; start: number; end: number; color: string }[] = [];
@@ -418,14 +527,13 @@ function Clip({
       return;
     }
     let cancelled = false;
-    const buckets = Math.max(24, Math.min(160, Math.round(width / 3)));
-    void getWaveformPeaks(storageKey, buckets).then((data) => {
+    void getWaveformPeaks(storageKey, 128).then((data) => {
       if (!cancelled) setPeaks(data);
     });
     return () => {
       cancelled = true;
     };
-  }, [storageKey, layer.type, width]);
+  }, [storageKey, layer.type]);
 
   return (
     <div
@@ -473,10 +581,42 @@ function Clip({
 
       {keyframeEntries.map(([property, track]) =>
         track.map((kf) => (
-          <Tooltip key={kf.id} content={`${property} keyframe at ${kf.time.toFixed(2)}s`}>
-            <span
-              className="pointer-events-none absolute top-1/2 z-[1] h-1.5 w-1.5 -translate-y-1/2 rotate-45 bg-[var(--color-warn)]"
-              style={{ left: kf.time * pxPerSecond - 3 }}
+          <Tooltip
+            key={kf.id}
+            content={`${property} · ${kf.time.toFixed(2)}s (${kf.easing}) — drag to retime, double-click to remove`}
+          >
+            <button
+              type="button"
+              aria-label={`${property} keyframe at ${kf.time.toFixed(2)} seconds`}
+              className="absolute top-1/2 z-[3] h-2.5 w-2.5 -translate-y-1/2 rotate-45 cursor-ew-resize border border-[#0c0d10] bg-[var(--color-warn)] transition-transform hover:scale-125"
+              style={{ left: kf.time * pxPerSecond - 5 }}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                const startX = e.clientX;
+                const origTime = kf.time;
+                const store = useEditor.getState();
+                store.selectLayers([layer.id]);
+                store.setPlayhead(layer.start + origTime);
+                const onMove = (ev: PointerEvent) => {
+                  const dx = ev.clientX - startX;
+                  const next = clamp(origTime + dx / pxPerSecond, 0, layer.duration);
+                  useEditor.getState().moveKeyframe(layer.id, property, kf.id, next);
+                  useEditor.getState().setPlayhead(layer.start + next);
+                };
+                const onUp = () => {
+                  window.removeEventListener('pointermove', onMove);
+                  window.removeEventListener('pointerup', onUp);
+                  window.removeEventListener('pointercancel', onUp);
+                };
+                window.addEventListener('pointermove', onMove);
+                window.addEventListener('pointerup', onUp);
+                window.addEventListener('pointercancel', onUp);
+              }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                useEditor.getState().removeKeyframe(layer.id, property, kf.id);
+              }}
             />
           </Tooltip>
         )),

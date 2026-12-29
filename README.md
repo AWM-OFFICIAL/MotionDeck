@@ -4,11 +4,28 @@
 
 MotionDeck is a beginner-friendly desktop motion-design tool that turns a screen recording — recorded in the app or imported — into a polished product demo. Add tap markers, phone frames, camera focus, and motion presets on a simple timeline, then export an MP4. There is no keyframe editor to learn.
 
-Free and open source (MIT). Source: [github.com/AWM-OFFICIAL/MotionDeck](https://github.com/AWM-OFFICIAL/MotionDeck). Runs as a Windows desktop app (Tauri) and in Chromium browsers. Recordings and projects stay on your machine.
+Free and open source (MIT). Source: [github.com/AWM-OFFICIAL/MotionDeck](https://github.com/AWM-OFFICIAL/MotionDeck). Runs as a desktop app (Tauri) on Windows, macOS, and Linux, and in Chromium browsers. Recordings and projects stay on your machine.
 
-[Product page](https://wayystartechnologies.online/work/motiondeck) · Built by [WAYYSTAR Technologies](https://wayystartechnologies.online)
+[User Guide](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Product page](https://wayystartechnologies.online/work/motiondeck) · Built by [WAYYSTAR Technologies](https://wayystartechnologies.online)
 
 ![MotionDeck: turn screen recordings into cinematic app demos](docs/assets/motiondeck-cover.jpg)
+
+## Download
+
+[![Latest Release](https://img.shields.io/github/v/release/AWM-OFFICIAL/MotionDeck?label=release&color=22d3ee)](https://github.com/AWM-OFFICIAL/MotionDeck/releases/latest)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-0e7490)](https://github.com/AWM-OFFICIAL/MotionDeck/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-34d399)](LICENSE)
+
+Download the installer for your OS from the **[Latest GitHub Release](https://github.com/AWM-OFFICIAL/MotionDeck/releases/latest)**:
+
+| Platform | Installer | Install / Setup |
+| --- | --- | --- |
+| **Windows 10/11 (x64)** | `.exe` (NSIS) · `.msi` | Run the installer. Global cursor capture & WebCodecs MP4/WebM work out of the box. |
+| **macOS (Apple Silicon & Intel)** | `aarch64.dmg` · `x64.dmg` | Drag to **Applications**. Allow **Screen Recording** & **Accessibility** in System Settings → Privacy & Security. |
+| **Linux (x64)** | `.AppImage` · `.deb` · `.rpm` | `chmod +x *.AppImage` to run, or install the `.deb`/`.rpm` package. X11/XWayland for cursor tracking; pure Wayland works safely with manual focus points. |
+| **Browser (any OS)** | Chrome / Edge / Chromium | Run locally with `npm run dev` for full editing, screen capture with system audio, and MP4/WebM export. |
+
+> **Publishing a new multi-OS GitHub Release:** push a version tag (`git tag v0.1.0 && git push origin v0.1.0`) and [release.yml](.github/workflows/release.yml) automatically builds and attaches Windows, macOS (Apple Silicon & Intel), and Linux installers to the release page.
 
 ## What it does
 
@@ -30,9 +47,10 @@ Free and open source (MIT). Source: [github.com/AWM-OFFICIAL/MotionDeck](https:/
 
 | Environment | Status |
 | --- | --- |
-| Windows 10/11 desktop (Tauri) | Primary target. Native cursor capture and system FFmpeg detection are implemented here. |
-| Browser (Chromium) | Editing, import, preview, and WebCodecs export. Screen capture uses the browser picker. Global cursor sampling is not available. |
-| macOS / Linux | The Tauri project can be built there, but this release pass was not verified on those systems. |
+| Windows 10/11 desktop (Tauri) | Supported. Global cursor capture, WebCodecs MP4/WebM export, and system FFmpeg detection. |
+| macOS 11+ desktop (Tauri, Apple Silicon & Intel) | Supported. Native `⌘` shortcuts, `Info.plist`/entitlements, Accessibility permission check, Homebrew FFmpeg lookup, and MP4 recording defaults. |
+| Linux desktop (Tauri, X11 / Wayland) | Supported. Panic-safe cursor capture (X11/XWayland), graceful Wayland fallback, `.deb`/`.rpm`/`AppImage` config, and clear WebKitGTK guidance. |
+| Browser (Chromium on Windows/macOS/Linux) | Supported. Full editing, import, preview, screen capture with system audio, and WebCodecs MP4/WebM export. Global cursor sampling is desktop-only. |
 
 Unusual containers (MKV, AVI, and similar) are converted in the app with ffmpeg.wasm, or with system FFmpeg when MotionDeck Desktop finds it. If conversion fails, export the file as MP4 (H.264 + AAC) from your capture tool.
 
@@ -41,8 +59,23 @@ Unusual containers (MKV, AVI, and similar) are converted in the app with ffmpeg.
 Requirements:
 
 - Node.js 20 or newer
-- For the desktop shell: [Rust](https://rustup.rs/) and a C++ build toolchain (on Windows, Visual Studio Build Tools with the Desktop development with C++ workload)
-- Optional: FFmpeg on `PATH` for faster system-side conversion of unusual imports. Exports themselves use WebCodecs and do not require FFmpeg.
+- For the desktop shell: [Rust](https://rustup.rs/) and platform build tools:
+  - **Windows:** Visual Studio Build Tools with the *Desktop development with C++* workload.
+  - **macOS:** Xcode Command Line Tools (`xcode-select --install`). Optional: `brew install ffmpeg` (detected automatically even when launched from Finder). Grant **Screen Recording** and (for automatic click zooms) **Accessibility** permissions in **System Settings → Privacy & Security**.
+  - **Linux (Ubuntu/Debian):**
+    ```bash
+    sudo apt-get install libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libx11-dev libxdo-dev ffmpeg
+    ```
+  - **Linux (Fedora):**
+    ```bash
+    sudo dnf install webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel patchelf libX11-devel libxdo-devel ffmpeg
+    ```
+  - *Linux notes:* Global cursor tracking works on X11 (and X11/XWayland apps under Wayland+XWayland). Pure Wayland sessions still record and support manual focus points. Because Linux WebKitGTK may lack WebCodecs (`VideoEncoder`), GIF/PNG/JPG export works in-app; use Chrome/Chromium for MP4/WebM export if unavailable. If you hit blank-window DMA-BUF issues, run with `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+- Optional: FFmpeg on `PATH` (or `/opt/homebrew/bin/ffmpeg` / `/usr/local/bin/ffmpeg` on macOS) for faster system-side conversion of unusual imports. Exports themselves use WebCodecs and do not require FFmpeg.
+
+Convenience desktop helper scripts:
+- Windows: `scripts/run-desktop.bat`, `scripts/cargo-build.bat`
+- macOS / Linux: `scripts/run-desktop.sh`, `scripts/cargo-build.sh`
 
 ```bash
 npm install

@@ -133,8 +133,9 @@ export function RecordDialog({ open, onClose, onComplete }: Props) {
                 Screen capture is not available here.
               </p>
               <p className="mt-0.5 text-[11.5px] leading-relaxed text-[var(--color-ink-300)]">
-                Use the MotionDeck desktop app, or open this in a Chromium-based browser. You can
-                still import an existing recording.
+                {caps.platform === 'linux'
+                  ? 'Screen capture is unavailable in this Linux WebView. Open MotionDeck in Chrome/Chromium to record, or import an existing video.'
+                  : 'Use the MotionDeck desktop app, or open this in a Chromium-based browser. You can still import an existing recording.'}
               </p>
             </div>
           </div>
@@ -283,11 +284,17 @@ export function RecordDialog({ open, onClose, onComplete }: Props) {
             <StatusPill tone={caps?.nativeCursorCapture ? 'ok' : 'warn'}>
               {caps?.nativeCursorCapture ? 'Cursor tracking on' : 'Cursor tracking off'}
             </StatusPill>
-            <p className="text-[11px] leading-relaxed text-[var(--color-ink-400)]">
-              {caps?.nativeCursorCapture
-                ? 'Clicks and pointer movement are recorded so the camera can follow them automatically.'
-                : 'Automatic camera moves need the desktop app. In the browser you can still place focus points by hand.'}
-            </p>
+            <div className="space-y-1 text-[11px] leading-relaxed text-[var(--color-ink-400)]">
+              <p>
+                {caps?.nativeCursorCapture
+                  ? 'Clicks and pointer movement are recorded so the camera can follow them automatically.'
+                  : caps?.cursorCaptureReason ??
+                    'Automatic camera moves need the desktop app. In the browser you can still place focus points by hand.'}
+              </p>
+              {caps?.nativeCursorCapture && caps.cursorCaptureReason && (
+                <p className="text-[var(--color-warn)]">{caps.cursorCaptureReason}</p>
+              )}
+            </div>
           </div>
         </div>
       </Dialog>

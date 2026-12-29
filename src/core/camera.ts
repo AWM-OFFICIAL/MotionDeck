@@ -176,6 +176,8 @@ function focusWeight(fp: FocusPoint, t: number): number {
 export interface CameraEvalContext {
   /** Layer-local time in seconds. */
   time: number;
+  /** Source media time in seconds for cursor sampling (defaults to `time`). */
+  sourceTime?: number;
   cursor: CursorEvent[];
   /** Source footage dimensions, used to keep the viewport inside the frame. */
   source: Size;
@@ -192,6 +194,7 @@ export interface CameraEvalContext {
  */
 export function evaluateCamera(spec: CameraSpec, ctx: CameraEvalContext): CameraState {
   const { time } = ctx;
+  const cursorTime = ctx.sourceTime ?? time;
   const crop = ctx.crop ?? FULL_CROP;
 
   // Focus points apply to every mode except 'none'; they are additive on top of
@@ -231,7 +234,7 @@ export function evaluateCamera(spec: CameraSpec, ctx: CameraEvalContext): Camera
     let sy = 0;
     let n = 0;
     for (let i = 0; i < samples; i++) {
-      const s = sampleCursor(ctx.cursor, time - (lag * i) / samples);
+      const s = sampleCursor(ctx.cursor, cursorTime - (lag * i) / samples);
       if (s) {
         const mapped = sourcePointToCropSpace(s.x, s.y, crop);
         const w = 1 - i / (samples + 1);
@@ -245,8 +248,8 @@ export function evaluateCamera(spec: CameraSpec, ctx: CameraEvalContext): Camera
     let zoom = spec.zoom;
     if (spec.mode === 'dynamic') {
       // Pull back while the cursor is travelling fast, push in when it settles.
-      const a = sampleCursor(ctx.cursor, time - 0.18);
-      const b = sampleCursor(ctx.cursor, time);
+      const a = sampleCursor(ctx.cursor, cursorTime - 0.18);
+      const b = sampleCursor(ctx.cursor, cursorTime);
       const speed = a && b ? Math.hypot(b.x - a.x, b.y - a.y) / 0.18 : 0;
       zoom = lerp(spec.zoom, 1.06, clamp(speed * 1.8, 0, 1));
     }

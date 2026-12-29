@@ -29,26 +29,18 @@ export interface DetectInteractionsResult {
 
 const FULL: Rect = { x: 0, y: 0, width: 1, height: 1 };
 
-/** Core detector — works on pre-sampled grayscale frames (unit-testable). */
-export function detectTapsFromGrayFrames(
-  frames: { t: number; gray: Float32Array; width: number; height: number }[],
-  crop: Rect = FULL,
-  opts: { maxTaps?: number; minGap?: number } = {},
-): CursorEvent[] {
+interface DiffScore {
+  t: number;
+  score: number;
+  x: number;
+  y: number;
+  local: number;
+}
+
+function selectPeaks(scores: DiffScore[], opts: { maxTaps?: number; minGap?: number } = {}): CursorEvent[] {
   const maxTaps = opts.maxTaps ?? 12;
   const minGap = opts.minGap ?? 0.45;
-  if (frames.length < 2) return [];
-
-  const scores: { t: number; score: number; x: number; y: number; local: number }[] = [];
-
-  for (let i = 1; i < frames.length; i++) {
-    const prev = frames[i - 1];
-    const cur = frames[i];
-    if (prev.width !== cur.width || prev.height !== cur.height) continue;
-
-    const hit = scoreFrameDiff(prev.gray, cur.gray, cur.width, cur.height, crop);
-    if (hit) scores.push({ t: cur.t, ...hit });
-  }
+  if (scores.length === 0) return [];
 
   // Keep local peaks above a relative threshold.
   const peakScores = scores.map((s) => s.score).sort((a, b) => a - b);
@@ -80,6 +72,28 @@ export function detectTapsFromGrayFrames(
     events.push({ t: Number((p.t + 0.06).toFixed(3)), x: p.x, y: p.y });
   }
   return events;
+}
+
+/** Core detector — works on pre-sampled grayscale frames (unit-testable). */
+export function detectTapsFromGrayFrames(
+  frames: { t: number; gray: Float32Array; width: number; height: number }[],
+  crop: Rect = FULL,
+  opts: { maxTaps?: number; minGap?: number } = {},
+): CursorEvent[] {
+  if (frames.length < 2) return [];
+
+  const scores: DiffScore[] = [];
+
+  for (let i = 1; i < frames.length; i++) {
+    const prev = frames[i - 1];
+    const cur = frames[i];
+    if (prev.width !== cur.width || prev.height !== cur.height) continue;
+
+    const hit = scoreFrameDiff(prev.gray, cur.gray, cur.width, cur.height, crop);
+    if (hit) scores.push({ t: cur.t, ...hit });
+  }
+
+  return selectPeaks(scores, opts);
 }
 
 function scoreFrameDiff(
@@ -164,7 +178,6 @@ export async function detectInteractionsFromVideo(
   src: string,
   opts: DetectInteractionsOptions,
 ): Promise<DetectInteractionsResult> {
-  const sampleInterval = opts.sampleInterval ?? 0.18;
   const crop = opts.crop ?? FULL;
   const video = document.createElement('video');
   video.muted = true;
@@ -174,9 +187,19 @@ export async function detectInteractionsFromVideo(
 
   try {
     await new Promise<void>((resolve, reject) => {
-      video.onloadeddata = () => resolve();
-      video.onerror = () => reject(new Error('Could not decode video for tap detection.'));
-      setTimeout(() => reject(new Error('Timed out loading video for tap detection.')), 20000);
+      const timer = setTimeout(() => {
+        video.onloadeddata = null;
+        video.onerror = null;
+        reject(new Error('Timed out loading video for tap detection.'));
+      }, 20000);
+      video.onloadeddata = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      video.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error('Could not decode video for tap detection.'));
+      };
     });
 
     const duration =
@@ -191,6 +214,9 @@ export async function detectInteractionsFromVideo(
         message: 'Video frames are too small to analyse.',
       };
     }
+
+    // Cap sampled frames to ~180 so long videos stay responsive.
+    const sampleInterval = Math.max(opts.sampleInterval ?? 0.18, duration / 180);
 
     const maxW = 160;
     const scale = Math.min(1, maxW / vw);
@@ -211,26 +237,35 @@ export async function detectInteractionsFromVideo(
 
     const seek = (t: number) =>
       new Promise<void>((resolve) => {
-        const onSeeked = () => {
-          video.removeEventListener('seeked', onSeeked);
+        const target = clamp(t, 0, Math.max(0, duration - 0.04));
+        if (Math.abs(video.currentTime - target) < 0.01) {
+          resolve();
+          return;
+        }
+        const done = () => {
+          clearTimeout(timer);
+          video.removeEventListener('seeked', done);
           resolve();
         };
-        video.addEventListener('seeked', onSeeked);
-        video.currentTime = clamp(t, 0, Math.max(0, duration - 0.04));
-        setTimeout(resolve, 2500);
+        const timer = setTimeout(done, 2500);
+        video.addEventListener('seeked', done);
+        video.currentTime = target;
       });
 
     const times: number[] = [];
     for (let t = 0.05; t <= duration; t += sampleInterval) times.push(Number(t.toFixed(3)));
     if (times.length === 0) times.push(0.05);
 
-    const frames: { t: number; gray: Float32Array; width: number; height: number }[] = [];
+    const scores: DiffScore[] = [];
+    let prevGray: Float32Array | null = null;
+    let sampledFrames = 0;
+
     for (let i = 0; i < times.length; i++) {
       if (opts.signal?.aborted) {
         return {
           events: [],
           tapCount: 0,
-          sampledFrames: frames.length,
+          sampledFrames,
           message: 'Tap detection cancelled.',
         };
       }
@@ -238,20 +273,21 @@ export async function detectInteractionsFromVideo(
       await seek(times[i]);
       ctx.drawImage(video, 0, 0, cw, ch);
       const image = ctx.getImageData(0, 0, cw, ch);
-      frames.push({
-        t: times[i],
-        gray: imageDataToGray(image),
-        width: cw,
-        height: ch,
-      });
+      const curGray = imageDataToGray(image);
+      sampledFrames++;
+      if (prevGray) {
+        const hit = scoreFrameDiff(prevGray, curGray, cw, ch, crop);
+        if (hit) scores.push({ t: times[i], ...hit });
+      }
+      prevGray = curGray;
     }
 
-    const events = detectTapsFromGrayFrames(frames, crop, { maxTaps: opts.maxTaps ?? 12 });
+    const events = selectPeaks(scores, { maxTaps: opts.maxTaps ?? 12 });
     const tapCount = events.filter((e) => e.down).length;
     return {
       events,
       tapCount,
-      sampledFrames: frames.length,
+      sampledFrames,
       message:
         tapCount > 0
           ? `Detected ${tapCount} tap${tapCount === 1 ? '' : 's'} from the video.`
@@ -259,5 +295,6 @@ export async function detectInteractionsFromVideo(
     };
   } finally {
     video.src = '';
+    video.load();
   }
 }

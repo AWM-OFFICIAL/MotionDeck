@@ -48,6 +48,20 @@ function drawBrowser(ctx: Ctx, w: number, h: number, opts: { url?: string; dark?
   roundRect(ctx, 0, 0, w, h, radius);
   ctx.fill();
 
+  // Subtle rim border so light/dark browser windows separate cleanly from the stage.
+  ctx.strokeStyle = dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)';
+  ctx.lineWidth = Math.max(1, w * 0.0012);
+  roundRect(ctx, 0.5, 0.5, w - 1, h - 1, radius);
+  ctx.stroke();
+
+  // Bottom divider under the toolbar.
+  ctx.strokeStyle = dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.08)';
+  ctx.lineWidth = Math.max(1, h * 0.0014);
+  ctx.beginPath();
+  ctx.moveTo(0, barH);
+  ctx.lineTo(w, barH);
+  ctx.stroke();
+
   // Traffic lights
   const dotR = barH * 0.115;
   const dotY = barH * 0.5;
@@ -68,11 +82,26 @@ function drawBrowser(ctx: Ctx, w: number, h: number, opts: { url?: string; dark?
   ctx.fill();
 
   if (opts.url) {
-    ctx.fillStyle = dark ? '#8A9099' : '#5B6068';
-    ctx.font = `500 ${pillH * 0.46}px Inter, system-ui, sans-serif`;
+    const iconSize = pillH * 0.34;
+    const iconX = pillX + pillH * 0.52;
+    const iconY = dotY;
+    ctx.save();
+    ctx.strokeStyle = dark ? '#6B7280' : '#64748B';
+    ctx.lineWidth = Math.max(1, iconSize * 0.14);
+    ctx.beginPath();
+    ctx.arc(iconX, iconY - iconSize * 0.18, iconSize * 0.24, Math.PI, 0);
+    ctx.stroke();
+    ctx.fillStyle = dark ? '#6B7280' : '#64748B';
+    roundRect(ctx, iconX - iconSize * 0.36, iconY - iconSize * 0.12, iconSize * 0.72, iconSize * 0.54, iconSize * 0.12);
+    ctx.fill();
+    ctx.restore();
+
+    const textX = iconX + iconSize * 0.85;
+    ctx.fillStyle = dark ? '#9CA3AF' : '#475569';
+    ctx.font = `500 ${pillH * 0.44}px Inter, system-ui, sans-serif`;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.fillText(opts.url, pillX + pillH * 0.6, dotY, pillW - pillH * 1.2);
+    ctx.fillText(opts.url, textX, dotY, pillW - (textX - pillX) - pillH * 0.45);
   }
 }
 

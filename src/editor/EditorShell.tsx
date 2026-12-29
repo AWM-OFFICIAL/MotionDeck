@@ -16,13 +16,14 @@ import { RecordDialog } from './RecordDialog';
 import { ExportDialog } from './ExportDialog';
 import { AnimateDialog } from './AnimateDialog';
 import { AppScreenCropDialog } from './AppScreenCropDialog';
+import { CommandPalette } from './CommandPalette';
 import {
   BeginnerGuideDialog,
   BeginnerTipStrip,
   CanvasEmptyGuide,
-  shouldAutoOpenGuide,
 } from './BeginnerGuide';
 import { placeVideoAsset } from './placeFootage';
+import { createVideoLayer } from '../core/defaults';
 import { usePlayback } from './usePlayback';
 import { useShortcuts } from './useShortcuts';
 import { Toasts } from '../ui/Toasts';
@@ -51,10 +52,12 @@ export function EditorShell({ onExit }: Props) {
   const [exportOpen, setExportOpen] = useState(false);
   const [animateOpen, setAnimateOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [cropOpen, setCropOpen] = useState(false);
   const [cropLayerId, setCropLayerId] = useState<string | null>(null);
   const [focusPickMode, setFocusPickMode] = useState(false);
   const [cursorMarkMode, setCursorMarkMode] = useState(false);
+  const [isResizingTimeline, setIsResizingTimeline] = useState(false);
 
   usePlayback(pool);
   useShortcuts({
@@ -81,12 +84,6 @@ export function EditorShell({ onExit }: Props) {
   // as soon as it mounts, without either of them importing editor internals.
   const importInputRef = useRef<HTMLInputElement>(null);
   const { importFiles } = useMediaImport();
-  useEffect(() => {
-    if (shouldAutoOpenGuide()) {
-      const t = window.setTimeout(() => setGuideOpen(true), 600);
-      return () => window.clearTimeout(t);
-    }
-  }, []);
 
   useEffect(() => {
     const openAnimate = () => {
@@ -122,11 +119,20 @@ export function EditorShell({ onExit }: Props) {
   useEffect(() => {
     const openRecord = () => setRecordOpen(true);
     const openImport = () => importInputRef.current?.click();
+    const openPalette = () => setPaletteOpen(true);
+    const selectTool = () => {
+      setFocusPickMode(false);
+      setCursorMarkMode(false);
+    };
     window.addEventListener('motiondeck:open-record', openRecord);
     window.addEventListener('motiondeck:open-import', openImport);
+    window.addEventListener('motiondeck:open-palette', openPalette);
+    window.addEventListener('motiondeck:select-tool', selectTool);
     return () => {
       window.removeEventListener('motiondeck:open-record', openRecord);
       window.removeEventListener('motiondeck:open-import', openImport);
+      window.removeEventListener('motiondeck:open-palette', openPalette);
+      window.removeEventListener('motiondeck:select-tool', selectTool);
     };
   }, []);
 
@@ -143,8 +149,37 @@ export function EditorShell({ onExit }: Props) {
         });
         // MediaRecorder's own duration is authoritative when the container lacks one.
         const duration = asset.duration > 0.2 ? asset.duration : result.duration;
-        addAssets([{ ...asset, duration }]);
-        placeVideoAsset({ ...asset, duration }, 'Screen Recording');
+        const finalAsset = { ...asset, duration };
+        addAssets([finalAsset]);
+        const placedLayerId = placeVideoAsset(finalAsset, 'Screen Recording');
+
+        if (result.cameraBlob && result.cameraBlob.size > 0) {
+          try {
+            const camAsset = await importMedia(result.cameraBlob, {
+              name: `Camera ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+              mimeType: result.cameraBlob.type || 'video/webm',
+              fps: result.metadata.fps,
+            });
+            const camDur = camAsset.duration > 0.2 ? camAsset.duration : duration;
+            const finalCam = { ...camAsset, duration: camDur };
+            addAssets([finalCam]);
+            const canvas = useEditor.getState().project.canvas;
+            const pip = createVideoLayer(finalCam.id, { name: 'Camera PiP', duration: camDur });
+            pip.trimEnd = camDur;
+            pip.scale = 0.24;
+            pip.cornerRadius = 28;
+            pip.mask = 'circle';
+            pip.border = { enabled: true, style: 'solid', thickness: 4, opacity: 0.9, color: '#FFFFFF' };
+            pip.muted = true;
+            pip.position = {
+              x: Math.round(canvas.width * 0.34),
+              y: Math.round(canvas.height * 0.32),
+            };
+            useEditor.getState().addLayer(pip, 'Add camera PiP');
+          } catch (err) {
+            console.warn('[MotionDeck] could not import camera PiP track', err);
+          }
+        }
 
         const clicks = result.metadata.cursor.filter((e) => e.down).length;
         if (result.metadata.cursorCaptured && clicks > 0) {
@@ -158,16 +193,10 @@ export function EditorShell({ onExit }: Props) {
             'info',
           );
         }
-        // Offer the app-screen crop workflow after any screen capture.
+        // Offer the app-screen crop workflow for the newly recorded layer.
         window.setTimeout(() => {
-          const video = useEditor
-            .getState()
-            .project.scenes.flatMap((s) => s.layers)
-            .find((l) => l.type === 'video');
-          if (video) {
-            setCropLayerId(video.id);
-            setCropOpen(true);
-          }
+          setCropLayerId(placedLayerId);
+          setCropOpen(true);
         }, 400);
       } catch (err) {
         console.error('[MotionDeck] could not save recording', err);
@@ -185,12 +214,17 @@ export function EditorShell({ onExit }: Props) {
       if (!resizing.current) return;
       setTimelineHeight(clamp(window.innerHeight - e.clientY, 140, window.innerHeight * 0.6));
     };
-    const up = () => (resizing.current = false);
+    const up = () => {
+      resizing.current = false;
+      setIsResizingTimeline(false);
+    };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
     return () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
     };
   }, [setTimelineHeight]);
 
@@ -201,6 +235,7 @@ export function EditorShell({ onExit }: Props) {
       <TopBar
         onExit={onExit}
         onHelp={() => setGuideOpen(true)}
+        onOpenPalette={() => setPaletteOpen(true)}
         onExport={() => setExportOpen(true)}
         onPreview={() => {
           useEditor.getState().setPlayhead(0);
@@ -236,9 +271,29 @@ export function EditorShell({ onExit }: Props) {
             <>
               <div
                 role="separator"
+                tabIndex={0}
+                aria-orientation="horizontal"
                 aria-label="Resize timeline"
-                onPointerDown={() => (resizing.current = true)}
-                className="h-1 shrink-0 cursor-ns-resize bg-[var(--color-ink-800)] transition-colors hover:bg-[var(--color-accent)]"
+                aria-valuemin={140}
+                aria-valuemax={540}
+                aria-valuenow={Math.round(timelineHeight)}
+                onPointerDown={() => {
+                  resizing.current = true;
+                  setIsResizingTimeline(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setTimelineHeight(clamp(timelineHeight + 24, 140, window.innerHeight * 0.6));
+                  } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setTimelineHeight(clamp(timelineHeight - 24, 140, window.innerHeight * 0.6));
+                  }
+                }}
+                className={clsx(
+                  'h-1 shrink-0 cursor-ns-resize transition-colors hover:bg-[var(--color-accent)]',
+                  isResizingTimeline ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-ink-800)]',
+                )}
               />
               <div className="shrink-0 overflow-hidden" style={{ height: timelineHeight }}>
                 <Timeline />
@@ -282,7 +337,37 @@ export function EditorShell({ onExit }: Props) {
           setCropLayerId(null);
         }}
       />
-      <BeginnerGuideDialog open={guideOpen} onClose={() => setGuideOpen(false)} />
+      <BeginnerGuideDialog
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onRecord={() => setRecordOpen(true)}
+        onImport={() => importInputRef.current?.click()}
+        onTemplates={() => useEditor.getState().setSidebarSection('templates')}
+      />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onRecord={() => setRecordOpen(true)}
+        onImport={() => importInputRef.current?.click()}
+        onExport={() => setExportOpen(true)}
+        onOpenAnimate={() => {
+          if (useEditor.getState().selectedLayerIds.length > 0) setAnimateOpen(true);
+          else showToast('Select an element to animate.', 'info');
+        }}
+        onOpenGuide={() => setGuideOpen(true)}
+        onOpenCrop={() => {
+          const id = useEditor.getState().selectedLayerIds.find((lid) => {
+            const l = useEditor.getState().findLayer(lid);
+            return l?.type === 'video';
+          });
+          if (!id) {
+            showToast('Select a screen recording first.', 'info');
+            return;
+          }
+          setCropLayerId(id);
+          setCropOpen(true);
+        }}
+      />
       <input
         ref={importInputRef}
         type="file"

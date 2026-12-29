@@ -14,9 +14,10 @@ import { BACKGROUND_PRESETS } from '../render/background';
 import { Button, Dialog, Field, TextInput } from '../ui/primitives';
 import { IconChevron } from '../ui/icons';
 
-export type QuickGoal = 'appDemo' | 'social' | 'launch' | 'tutorial' | 'feature';
+export type QuickGoal = 'website' | 'appDemo' | 'social' | 'launch' | 'tutorial' | 'feature';
 
 const GOALS: { id: QuickGoal; label: string; blurb: string; category: TemplateCategory }[] = [
+  { id: 'website', label: 'Website Showcase', blurb: 'Browser frame, click animations & web tour.', category: 'website' },
   { id: 'appDemo', label: 'App Demo', blurb: 'Show your product in action.', category: 'appDemo' },
   { id: 'social', label: 'Social Media', blurb: 'Vertical, fast, feed-ready.', category: 'social' },
   { id: 'launch', label: 'Product Launch', blurb: 'Brand, product, feature, CTA.', category: 'showcase' },

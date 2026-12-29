@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import clsx from 'clsx';
 import { useEditor } from '../state/editorStore';
-import { IconAlert, IconCheck, IconClose } from './icons';
+import { IconAlert, IconCheck, IconClose, IconInfo } from './icons';
 
 /** Single, non-blocking message slot. Errors stay until dismissed. */
 export function Toasts() {
@@ -16,14 +16,16 @@ export function Toasts() {
 
   if (!toast) return null;
 
+  const isError = toast.tone === 'error';
+
   return (
     <div className="pointer-events-none fixed bottom-5 left-1/2 z-[250] -translate-x-1/2">
       <div
-        role="status"
-        aria-live="polite"
+        role={isError ? 'alert' : 'status'}
+        aria-live={isError ? 'assertive' : 'polite'}
         className={clsx(
           'animate-rise pointer-events-auto flex max-w-[460px] items-start gap-2.5 rounded-[10px] border px-3.5 py-2.5 shadow-2xl backdrop-blur',
-          toast.tone === 'error'
+          isError
             ? 'border-[#5c2a2e] bg-[#2a1416]/95'
             : toast.tone === 'success'
               ? 'border-[#1f5344] bg-[#0f2620]/95'
@@ -33,14 +35,20 @@ export function Toasts() {
         <span
           className={clsx(
             'mt-0.5 shrink-0',
-            toast.tone === 'error'
+            isError
               ? 'text-[var(--color-danger)]'
               : toast.tone === 'success'
                 ? 'text-[var(--color-ok)]'
-                : 'text-[var(--color-ink-400)]',
+                : 'text-[var(--color-accent)]',
           )}
         >
-          {toast.tone === 'error' ? <IconAlert size={15} /> : <IconCheck size={15} />}
+          {isError ? (
+            <IconAlert size={15} />
+          ) : toast.tone === 'success' ? (
+            <IconCheck size={15} />
+          ) : (
+            <IconInfo size={15} />
+          )}
         </span>
         <p className="text-[12.5px] leading-relaxed text-[var(--color-ink-100)]">{toast.message}</p>
         <button

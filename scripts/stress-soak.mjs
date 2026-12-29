@@ -18,10 +18,26 @@ const SRC = join(FIX, 'emulator-recording.mp4');
 const CHROME =
   process.env.CHROME_PATH ||
   [
+    // Windows
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    // macOS
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    // Linux
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/snap/bin/chromium',
   ].find((p) => existsSync(p));
+
+if (!CHROME) {
+  console.error('No Chrome/Edge/Chromium binary found. Set CHROME_PATH to your browser executable.');
+  process.exit(1);
+}
 
 mkdirSync(OUT, { recursive: true });
 

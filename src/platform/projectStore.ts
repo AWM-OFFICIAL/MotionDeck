@@ -17,6 +17,7 @@ const DIR_NAME = 'projects';
 let dirHandle: FileSystemDirectoryHandle | null = null;
 let dirFailed = false;
 const memoryProjects = new Map<string, string>();
+const writeLocks = new Map<string, Promise<void>>();
 
 async function getDir(): Promise<FileSystemDirectoryHandle | null> {
   if (dirHandle) return dirHandle;
@@ -62,35 +63,47 @@ export function listProjects(): ProjectSummary[] {
 /* -------------------------------------------------------------------- CRUD */
 
 export async function saveProject(project: Project, thumbnail?: string): Promise<void> {
-  const payload = JSON.stringify({ ...project, schemaVersion: SCHEMA_VERSION });
-  const dir = await getDir();
-  if (dir) {
-    const handle = await dir.getFileHandle(`${project.id}.json`, { create: true });
-    const writable = await handle.createWritable();
-    await writable.write(payload);
-    await writable.close();
-  } else {
-    memoryProjects.set(project.id, payload);
-  }
+  const prev = writeLocks.get(project.id) ?? Promise.resolve();
+  const nextWrite = prev
+    .catch(() => undefined)
+    .then(async () => {
+      const payload = JSON.stringify({ ...project, schemaVersion: SCHEMA_VERSION });
+      const dir = await getDir();
+      if (dir) {
+        const handle = await dir.getFileHandle(`${project.id}.json`, { create: true });
+        const writable = await handle.createWritable();
+        await writable.write(payload);
+        await writable.close();
+      } else {
+        memoryProjects.set(project.id, payload);
+      }
 
-  const index = readIndex();
-  const summary: ProjectSummary = {
-    id: project.id,
-    name: project.name,
-    updatedAt: project.updatedAt,
-    duration: projectDuration(project),
-    thumbnail: thumbnail ?? index.find((p) => p.id === project.id)?.thumbnail,
-    isSample: project.isSample,
-  };
-  const next = index.filter((p) => p.id !== project.id);
-  next.unshift(summary);
-  writeIndex(next);
+      const index = readIndex();
+      const summary: ProjectSummary = {
+        id: project.id,
+        name: project.name,
+        updatedAt: project.updatedAt,
+        duration: projectDuration(project),
+        thumbnail: thumbnail ?? index.find((p) => p.id === project.id)?.thumbnail,
+        isSample: project.isSample,
+      };
+      const next = index.filter((p) => p.id !== project.id);
+      next.unshift(summary);
+      writeIndex(next);
 
+      try {
+        localStorage.setItem(RECOVERY_KEY, payload);
+        localStorage.setItem(LAST_OPEN_KEY, project.id);
+      } catch {
+        // Recovery is best-effort: a project too large for localStorage still saves to OPFS.
+      }
+    });
+
+  writeLocks.set(project.id, nextWrite);
   try {
-    localStorage.setItem(RECOVERY_KEY, payload);
-    localStorage.setItem(LAST_OPEN_KEY, project.id);
-  } catch {
-    // Recovery is best-effort: a project too large for localStorage still saves to OPFS.
+    await nextWrite;
+  } finally {
+    if (writeLocks.get(project.id) === nextWrite) writeLocks.delete(project.id);
   }
 }
 
@@ -126,6 +139,16 @@ export async function deleteProject(id: string): Promise<void> {
     }
   }
   writeIndex(readIndex().filter((p) => p.id !== id));
+  if (lastOpenedProjectId() === id) {
+    try {
+      localStorage.removeItem(LAST_OPEN_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+  if (readRecovery()?.id === id) {
+    clearRecovery();
+  }
 }
 
 export async function renameProject(id: string, name: string): Promise<void> {
@@ -232,5 +255,7 @@ export async function collectReferencedMediaKeys(): Promise<Set<string>> {
     const project = await loadProject(summary.id);
     for (const asset of project?.assets ?? []) keys.add(asset.storageKey);
   }
+  const recovery = readRecovery();
+  for (const asset of recovery?.assets ?? []) keys.add(asset.storageKey);
   return keys;
 }

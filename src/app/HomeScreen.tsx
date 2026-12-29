@@ -1,6 +1,6 @@
 /** Project home — brand-led studio lobby, not a card dashboard. */
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import clsx from 'clsx';
 import type { Project, ProjectSummary } from '../core/types';
 import {
@@ -13,30 +13,36 @@ import {
 import { createProject } from '../core/defaults';
 import { uid } from '../core/ids';
 import { Button, Dialog, IconButton, TextInput, Tooltip } from '../ui/primitives';
-import { IconDuplicate, IconImport, IconPlus, IconRecord, IconTemplates, IconTrash } from '../ui/icons';
+import { IconDuplicate, IconHelp, IconImport, IconPlus, IconRecord, IconTemplates, IconTrash } from '../ui/icons';
 import { Atmosphere } from '../ui/Atmosphere';
 
 interface Props {
   onOpen: (project: Project, next?: 'record' | 'import') => void;
   onQuickStart: () => void;
   onBrowseTemplates: () => void;
+  onOpenGuide: () => void;
 }
 
-export function HomeScreen({ onOpen, onQuickStart, onBrowseTemplates }: Props) {
+export function HomeScreen({ onOpen, onQuickStart, onBrowseTemplates, onOpenGuide }: Props) {
   const [projects, setProjects] = useState<ProjectSummary[]>(() => listProjects());
   const [renaming, setRenaming] = useState<ProjectSummary | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<ProjectSummary | null>(null);
   const [busy, setBusy] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const refresh = () => setProjects(listProjects());
 
   const open = async (summary: ProjectSummary, next?: 'record' | 'import') => {
     setBusy(true);
+    setLoadError(null);
     const project = await loadProject(summary.id);
     setBusy(false);
-    if (project) onOpen(project, next);
+    if (project) {
+      onOpen(project, next);
+    } else {
+      setLoadError(`Could not open "${summary.name}". The project file may be missing or unreadable.`);
+    }
   };
 
   const duplicate = async (summary: ProjectSummary) => {
@@ -63,15 +69,20 @@ export function HomeScreen({ onOpen, onQuickStart, onBrowseTemplates }: Props) {
             Motion<span className="text-[var(--color-accent)]">Deck</span>
           </span>
         </div>
-        <p className="hidden text-[11.5px] tracking-wide text-[var(--color-ink-400)] sm:block">
-          Local studio · nothing leaves this machine
-        </p>
+        <div className="flex items-center gap-4">
+          <p className="hidden text-[11.5px] tracking-wide text-[var(--color-ink-400)] sm:block">
+            Local studio · nothing leaves this machine
+          </p>
+          <Button size="sm" variant="ghost" icon={<IconHelp size={14} />} onClick={onOpenGuide}>
+            User Guide
+          </Button>
+        </div>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1120px] px-7 pb-16 pt-6 lg:px-10 lg:pt-10">
           {/* One composition: brand + line + primary CTA + studio preview */}
-          <section className="animate-rise grid items-center gap-10 md:grid-cols-[minmax(0,1.05fr)_minmax(240px,0.9fr)] md:gap-8 lg:gap-12">
+          <section className="animate-rise grid items-center gap-10 min-[1400px]:grid-cols-[minmax(0,1.05fr)_minmax(240px,0.9fr)] min-[1400px]:gap-12">
             <div className="max-w-[640px]">
               <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-accent)]">
                 Motion graphics studio
@@ -86,7 +97,7 @@ export function HomeScreen({ onOpen, onQuickStart, onBrowseTemplates }: Props) {
                 Record your app, pick a look, add motion — export a polished demo in minutes.
               </p>
 
-              <div className="mt-9 flex flex-wrap items-center gap-3">
+              <div className="relative z-10 mt-9 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => onOpen(createProject('Untitled Project'), 'record')}
@@ -147,6 +158,15 @@ export function HomeScreen({ onOpen, onQuickStart, onBrowseTemplates }: Props) {
                 </p>
               )}
             </div>
+
+            {loadError && (
+              <div
+                role="alert"
+                className="mb-4 rounded-[10px] border border-[#5c2a2e] bg-[#2a1416] px-3.5 py-2.5 text-[12.5px] text-[var(--color-danger)]"
+              >
+                {loadError}
+              </div>
+            )}
 
             {projects.length === 0 ? (
               <div className="rounded-[16px] border border-dashed border-white/10 bg-white/[0.02] px-6 py-14 text-center">
@@ -211,7 +231,7 @@ export function HomeScreen({ onOpen, onQuickStart, onBrowseTemplates }: Props) {
                       </span>
                     </button>
 
-                    <div className="mt-1.5 flex gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
+                    <div className="mt-1.5 flex gap-0.5 opacity-70 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
                       <IconButton label="Duplicate" size="sm" onClick={() => void duplicate(project)}>
                         <IconDuplicate size={13} />
                       </IconButton>
@@ -240,8 +260,6 @@ export function HomeScreen({ onOpen, onQuickStart, onBrowseTemplates }: Props) {
         </div>
       </div>
 
-      <input ref={fileRef} type="file" hidden accept="video/*" />
-
       <Dialog
         open={renaming !== null}
         onClose={() => setRenaming(null)}
@@ -265,7 +283,19 @@ export function HomeScreen({ onOpen, onQuickStart, onBrowseTemplates }: Props) {
           </>
         }
       >
-        <TextInput value={renameValue} autoFocus onChange={(e) => setRenameValue(e.target.value)} />
+        <TextInput
+          value={renameValue}
+          autoFocus
+          onChange={(e) => setRenameValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && renaming && renameValue.trim()) {
+              void renameProject(renaming.id, renameValue.trim()).then(() => {
+                refresh();
+                setRenaming(null);
+              });
+            }
+          }}
+        />
       </Dialog>
 
       <Dialog

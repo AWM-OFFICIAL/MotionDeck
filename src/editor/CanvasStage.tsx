@@ -12,13 +12,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useEditor } from '../state/editorStore';
 import { renderScene, videoLayoutRect } from '../render/compositor';
 import { cropAtTime } from '../core/cropTrack';
+import { findNestHost, nestedAppScreenWorld } from '../core/frameNest';
 import type { MediaPool } from '../render/mediaPool';
 import { getFrame } from '../render/frames';
 import { clamp } from '../core/easing';
 import { isLayerActive } from '../core/animation';
 import type { Layer, VideoLayer } from '../core/types';
 import { IconButton, Tooltip } from '../ui/primitives';
-import { IconFit, IconPause, IconPlay, IconZoomIn, IconZoomOut } from '../ui/icons';
+import { IconFit, IconLoop, IconPause, IconPlay, IconZoomIn, IconZoomOut } from '../ui/icons';
 import { usePrefersReducedMotion } from './useReducedMotion';
 import { mediaSize } from '../core/mediaLayout';
 import { layerBoxFromBounds, snapPosition, type GuideLine } from './snapGuides';
@@ -79,6 +80,9 @@ export function CanvasStage({
   const canvasFit = useEditor((s) => s.canvasFit);
   const canvasPan = useEditor((s) => s.canvasPan);
   const isPlaying = useEditor((s) => s.isPlaying);
+  const loop = useEditor((s) => s.loop);
+  const setLoop = useEditor((s) => s.setLoop);
+  const setPlayhead = useEditor((s) => s.setPlayhead);
   const setCanvasZoom = useEditor((s) => s.setCanvasZoom);
   const setCanvasFit = useEditor((s) => s.setCanvasFit);
   const setCanvasPan = useEditor((s) => s.setCanvasPan);
@@ -112,35 +116,69 @@ export function CanvasStage({
     if (!ctx) return;
 
     let raf = 0;
-    let lastSignature = '';
-    let lastProject = useEditor.getState().project;
 
-    const draw = () => {
-      raf = requestAnimationFrame(draw);
+    const drawFrame = () => {
       const state = useEditor.getState();
       const scene = state.project.scenes[state.activeSceneIndex];
       if (!scene) return;
-
-      const signature = `${state.playhead.toFixed(4)}|${state.project.updatedAt}|${state.activeSceneIndex}|${state.selectedLayerIds.join(',')}`;
-      // Project object identity is the reliable revision marker. `updatedAt` has
-      // millisecond precision, so two quick button presses can share a timestamp.
-      // That previously made composition/inspector changes appear unresponsive.
-      if (!state.isPlaying && signature === lastSignature && state.project === lastProject) return;
-      lastSignature = signature;
-      lastProject = state.project;
-
       renderScene(ctx, state.project, scene, state.playhead, pool, {
         reducedMotion,
         overlays: { selectedLayerId: state.selectedLayerIds[0] ?? null },
       });
     };
 
-    raf = requestAnimationFrame(draw);
-    pool.onReady = () => {
-      lastSignature = '';
+    const startLoop = () => {
+      if (raf) return;
+      const loop = () => {
+        drawFrame();
+        if (useEditor.getState().isPlaying) {
+          raf = requestAnimationFrame(loop);
+        } else {
+          raf = 0;
+        }
+      };
+      raf = requestAnimationFrame(loop);
     };
+
+    const stopLoop = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
+    // Initial render
+    drawFrame();
+    if (useEditor.getState().isPlaying) startLoop();
+
+    const unsubscribe = useEditor.subscribe((state, prev) => {
+      if (state.isPlaying && !prev.isPlaying) {
+        startLoop();
+        return;
+      }
+      if (!state.isPlaying && prev.isPlaying) {
+        stopLoop();
+        drawFrame();
+        return;
+      }
+      if (
+        !state.isPlaying &&
+        (state.playhead !== prev.playhead ||
+          state.project !== prev.project ||
+          state.activeSceneIndex !== prev.activeSceneIndex ||
+          state.selectedLayerIds !== prev.selectedLayerIds)
+      ) {
+        drawFrame();
+      }
+    });
+
+    pool.onReady = () => {
+      drawFrame();
+    };
+
     return () => {
-      cancelAnimationFrame(raf);
+      stopLoop();
+      unsubscribe();
       pool.onReady = undefined;
     };
   }, [pool, reducedMotion]);
@@ -346,15 +384,17 @@ export function CanvasStage({
       }
 
       if (session.mode === 'resize') {
-        const along = session.handle?.includes('e') || session.handle?.includes('w') ? dx : dy;
-        const outward =
-          session.handle === 'se' || session.handle === 'ne' || session.handle === 'e'
-            ? along
-            : session.handle === 'sw' || session.handle === 'nw'
-              ? -along
-              : along;
-        const factor = clamp(1 + outward / Math.max(session.originW, 40), 0.05, 4);
-        store.updateLayer(session.layerId, { scale: session.originScale * factor }, 'Scale layer', true);
+        const layer = store.findLayer(session.layerId);
+        const rect = canvasRef.current?.getBoundingClientRect();
+        if (layer && rect) {
+          const canvas = store.project.canvas;
+          const cx = rect.left + ((canvas.width / 2 + session.originX) / canvas.width) * rect.width;
+          const cy = rect.top + ((canvas.height / 2 + session.originY) / canvas.height) * rect.height;
+          const distStart = Math.max(12, Math.hypot(session.startX - cx, session.startY - cy));
+          const distNow = Math.max(4, Math.hypot(clientX - cx, clientY - cy));
+          const factor = clamp(distNow / distStart, 0.05, 8);
+          store.updateLayer(session.layerId, { scale: clamp(session.originScale * factor, 0.05, 4) }, 'Scale layer', true);
+        }
         return;
       }
 
@@ -468,6 +508,7 @@ export function CanvasStage({
         >
           <canvas
             ref={canvasRef}
+            data-motiondeck-stage="true"
             width={canvasSize.width}
             height={canvasSize.height}
             onPointerDown={onPointerDown}
@@ -527,9 +568,30 @@ export function CanvasStage({
           )}
           {focusPickMode && (
             <div className="pointer-events-none absolute inset-0 rounded-[2px] border-2 border-dashed border-[var(--color-accent)]">
-              <span className="absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-[var(--color-accent)] px-3 py-1 text-[11.5px] font-semibold text-[#04262c]">
-                Click where the camera should focus
-              </span>
+              <div className="pointer-events-auto absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[var(--color-accent)] py-1 pl-3 pr-1.5 text-[11.5px] font-semibold text-[#04262c] shadow-lg">
+                <span className="whitespace-nowrap">Click on the video where the camera should focus</span>
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('motiondeck:select-tool'))}
+                  className="rounded-full bg-black/15 px-2 py-0.5 text-[10.5px] font-semibold hover:bg-black/25"
+                >
+                  Done (Esc)
+                </button>
+              </div>
+            </div>
+          )}
+          {cursorMarkMode && !focusPickMode && (
+            <div className="pointer-events-none absolute inset-0 rounded-[2px] border-2 border-dashed border-[var(--color-accent)]">
+              <div className="pointer-events-auto absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[var(--color-accent)] py-1 pl-3 pr-1.5 text-[11.5px] font-semibold text-[#04262c] shadow-lg">
+                <span className="whitespace-nowrap">Click &amp; drag over the video to mark cursor path</span>
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('motiondeck:select-tool'))}
+                  className="rounded-full bg-black/15 px-2 py-0.5 text-[10.5px] font-semibold hover:bg-black/25"
+                >
+                  Done (Esc)
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -539,19 +601,34 @@ export function CanvasStage({
         <IconButton label={isPlaying ? 'Pause (Space)' : 'Play (Space)'} onClick={togglePlay} active={isPlaying}>
           {isPlaying ? <IconPause size={15} /> : <IconPlay size={15} />}
         </IconButton>
-        <span className="tabular ml-1 text-[12px] text-[var(--color-ink-200)]">
+        <IconButton label={loop ? 'Loop playback: on' : 'Loop playback: off'} size="sm" active={loop} onClick={() => setLoop(!loop)}>
+          <IconLoop size={14} />
+        </IconButton>
+        <span className="tabular ml-1 shrink-0 text-[12px] text-[var(--color-ink-200)]">
           {formatTime(playhead)}
-          <span className="text-[var(--color-ink-500)]"> / {formatTime(duration)}</span>
+          <span className="text-[var(--color-ink-400)]"> / {formatTime(duration)}</span>
         </span>
 
-        <div className="flex-1" />
+        <div className="mx-2 flex min-w-[80px] flex-1 items-center">
+          <input
+            type="range"
+            aria-label="Seek timeline"
+            min={0}
+            max={Math.max(duration, 0.1)}
+            step={0.01}
+            value={Math.min(playhead, duration)}
+            onPointerDown={() => useEditor.getState().pause()}
+            onChange={(e) => setPlayhead(Number(e.target.value))}
+            className="w-full"
+          />
+        </div>
 
         <Tooltip content="Zoom out">
           <button
             type="button"
             aria-label="Zoom out"
             onClick={() => setCanvasZoom(scale * 0.85)}
-            className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--color-ink-300)] transition-colors hover:bg-[var(--color-ink-750)] hover:text-white"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--color-ink-300)] transition-colors hover:bg-[var(--color-ink-750)] hover:text-white"
           >
             <IconZoomOut size={15} />
           </button>
@@ -559,7 +636,7 @@ export function CanvasStage({
         <button
           type="button"
           onClick={() => setCanvasFit(true)}
-          className="tabular min-w-[52px] rounded-[6px] px-1.5 py-1 text-[11.5px] text-[var(--color-ink-200)] transition-colors hover:bg-[var(--color-ink-750)]"
+          className="tabular min-w-[52px] shrink-0 rounded-[6px] px-1.5 py-1 text-[11.5px] text-[var(--color-ink-200)] transition-colors hover:bg-[var(--color-ink-750)]"
         >
           {Math.round(scale * 100)}%
         </button>
@@ -568,15 +645,15 @@ export function CanvasStage({
             type="button"
             aria-label="Zoom in"
             onClick={() => setCanvasZoom(scale * 1.18)}
-            className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--color-ink-300)] transition-colors hover:bg-[var(--color-ink-750)] hover:text-white"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--color-ink-300)] transition-colors hover:bg-[var(--color-ink-750)] hover:text-white"
           >
             <IconZoomIn size={15} />
           </button>
         </Tooltip>
-        <IconButton label="Fit to screen" size="sm" active={canvasFit} onClick={() => setCanvasFit(true)}>
+        <IconButton label="Fit to screen (0)" size="sm" active={canvasFit} onClick={() => setCanvasFit(true)}>
           <IconFit size={15} />
         </IconButton>
-        <span className="ml-1.5 text-[11px] text-[var(--color-ink-500)]">
+        <span className="ml-1.5 shrink-0 text-[11px] text-[var(--color-ink-400)]">
           {canvasSize.width}×{canvasSize.height}
         </span>
       </div>
@@ -604,13 +681,28 @@ function SelectionOverlay({
   if (selectedIds.length === 0) return null;
 
   return (
-    <div className="absolute inset-0">
+    <div className="pointer-events-none absolute inset-0">
       {selectedIds.map((id) => {
         const layer = scene.layers.find((l) => l.id === id);
         if (!layer || layer.type === 'audio' || !isLayerActive(layer, playhead)) return null;
-        const box = approximateBounds(layer, assets, canvas);
-        const left = (canvas.width / 2 + layer.position.x - box.w / 2) * scale;
-        const top = (canvas.height / 2 + layer.position.y - box.h / 2) * scale;
+        let box = approximateBounds(layer, assets, canvas);
+        let posX = layer.position.x;
+        let posY = layer.position.y;
+        let rotation = layer.rotation;
+
+        if (layer.type === 'video') {
+          const host = findNestHost(scene, layer.id);
+          if (host) {
+            const nest = nestedAppScreenWorld(host, layer, playhead, canvas);
+            box = { w: nest.screenW * nest.scale, h: nest.screenH * nest.scale };
+            posX = nest.x;
+            posY = nest.y;
+            rotation = nest.rotation;
+          }
+        }
+
+        const left = (canvas.width / 2 + posX - box.w / 2) * scale;
+        const top = (canvas.height / 2 + posY - box.h / 2) * scale;
         const w = box.w * scale;
         const h = box.h * scale;
         const primary = selectedIds[0] === id;
@@ -624,7 +716,7 @@ function SelectionOverlay({
               top,
               width: w,
               height: h,
-              transform: `rotate(${layer.rotation}deg)`,
+              transform: `rotate(${rotation}deg)`,
             }}
           >
             <span className="absolute -top-[19px] left-0 whitespace-nowrap rounded-t-[4px] bg-[var(--color-accent)] px-1.5 py-[1px] text-[10px] font-semibold text-[#04262c]">
@@ -649,13 +741,22 @@ function SelectionOverlay({
                     )}
                   />
                 ))}
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute -top-[18px] left-1/2 h-[18px] w-px -translate-x-1/2 bg-[var(--color-accent)]/80"
+                />
                 <button
                   type="button"
                   aria-label="Rotate"
                   onPointerDown={(e) => onHandleDown('rotate', id, e)}
-                  className="pointer-events-auto absolute -top-7 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full border border-[var(--color-accent)] bg-white"
+                  className="pointer-events-auto absolute -top-7 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full border border-[var(--color-accent)] bg-white shadow-sm transition-transform hover:scale-125"
                 />
-                <div className="pointer-events-auto absolute -bottom-9 left-1/2 flex -translate-x-1/2 gap-1">
+                <div
+                  className={clsx(
+                    'pointer-events-auto absolute left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-[9px] border border-white/12 bg-[var(--color-ink-850)]/95 p-0.5 shadow-[0_10px_28px_rgba(0,0,0,0.55)] backdrop-blur-md',
+                    top + h > canvas.height * scale - 44 ? 'bottom-2' : '-bottom-10',
+                  )}
+                >
                   <QuickAction
                     label="Animate"
                     onClick={() => window.dispatchEvent(new CustomEvent('motiondeck:open-animate'))}
@@ -689,8 +790,10 @@ function QuickAction({
         onClick();
       }}
       className={clsx(
-        'rounded-[5px] px-2 py-0.5 text-[10.5px] font-semibold shadow-md',
-        danger ? 'bg-[#3a1f24] text-[#fca5a5]' : 'bg-[var(--color-ink-800)] text-[var(--color-ink-100)] hover:bg-[var(--color-ink-700)]',
+        'whitespace-nowrap rounded-[6px] px-2.5 py-1 text-[10.5px] font-semibold transition-colors',
+        danger
+          ? 'text-[#fca5a5] hover:bg-[#522328]'
+          : 'text-[var(--color-ink-100)] hover:bg-[var(--color-ink-700)] hover:text-white',
       )}
     >
       {label}
@@ -762,24 +865,48 @@ function canvasPointToSource(
   py: number,
 ): { x: number; y: number } | null {
   const canvas = state.project.canvas;
+  const scene = state.project.scenes[state.activeSceneIndex];
   const asset = state.project.assets.find((a) => a.id === layer.assetId);
-  const layout = videoLayoutRect(layer, asset, canvas, mediaSize(asset));
-  const frame = getFrame(layer.frame.kind);
+  const localTime = Math.max(0, state.playhead - layer.start);
 
-  const frameW = layout.frameW * layer.scale;
-  const frameH = layout.frameH * layer.scale;
-  const screenW = frame ? frameW * frame.screenRect.width : frameW;
-  const screenH = frame ? frameH * frame.screenRect.height : frameH;
-  const left =
-    canvas.width / 2 + layer.position.x - frameW / 2 + (frame ? frameW * frame.screenRect.x : 0);
-  const top =
-    canvas.height / 2 + layer.position.y - frameH / 2 + (frame ? frameH * frame.screenRect.y : 0);
+  let cx = canvas.width / 2 + layer.position.x;
+  let cy = canvas.height / 2 + layer.position.y;
+  let screenW: number;
+  let screenH: number;
+  let rotation = layer.rotation;
 
-  const rx = (px - left) / screenW;
-  const ry = (py - top) / screenH;
+  const host = scene ? findNestHost(scene, layer.id) : undefined;
+  if (host) {
+    const nest = nestedAppScreenWorld(host, layer, state.playhead, canvas);
+    cx = canvas.width / 2 + nest.x;
+    cy = canvas.height / 2 + nest.y;
+    screenW = nest.screenW * nest.scale;
+    screenH = nest.screenH * nest.scale;
+    rotation = nest.rotation;
+  } else {
+    const layout = videoLayoutRect(layer, asset, canvas, mediaSize(asset), localTime);
+    const frame = getFrame(layer.frame.kind);
+    const frameW = layout.frameW * layer.scale;
+    const frameH = layout.frameH * layer.scale;
+    screenW = frame ? frameW * frame.screenRect.width : frameW;
+    screenH = frame ? frameH * frame.screenRect.height : frameH;
+    const offsetX = frame ? frameW * (frame.screenRect.x + frame.screenRect.width / 2 - 0.5) : 0;
+    const offsetY = frame ? frameH * (frame.screenRect.y + frame.screenRect.height / 2 - 0.5) : 0;
+    cx += offsetX;
+    cy += offsetY;
+  }
+
+  const rad = (-rotation * Math.PI) / 180;
+  const dx = px - cx;
+  const dy = py - cy;
+  const lx = dx * Math.cos(rad) - dy * Math.sin(rad);
+  const ly = dx * Math.sin(rad) + dy * Math.cos(rad);
+
+  const rx = lx / Math.max(screenW, 1) + 0.5;
+  const ry = ly / Math.max(screenH, 1) + 0.5;
   if (rx < -0.05 || rx > 1.05 || ry < -0.05 || ry > 1.05) return null;
 
-  const crop = cropAtTime(layer, 0);
+  const crop = cropAtTime(layer, localTime);
   return {
     x: clamp(crop.x + rx * crop.width, 0, 1),
     y: clamp(crop.y + ry * crop.height, 0, 1),

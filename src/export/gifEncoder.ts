@@ -134,7 +134,7 @@ function lzwEncode(w: ByteWriter, indices: Uint8Array, minCodeSize: number) {
   const eoiCode = clearCode + 1;
   let codeSize = minCodeSize + 1;
   let nextCode = eoiCode + 1;
-  let dict = new Map<string, number>();
+  let dict = new Map<number, number>();
 
   const block: number[] = [];
   let bitBuffer = 0;
@@ -168,27 +168,30 @@ function lzwEncode(w: ByteWriter, indices: Uint8Array, minCodeSize: number) {
   writeCode(clearCode);
   resetDict();
 
-  let current = String(indices[0]);
-  for (let i = 1; i < indices.length; i++) {
-    const next = indices[i];
-    const candidate = `${current},${next}`;
-    if (dict.has(candidate)) {
-      current = candidate;
-      continue;
-    }
-    writeCode(current.includes(',') ? dict.get(current)! : Number(current));
-    dict.set(candidate, nextCode++);
-    if (nextCode > 1 << codeSize) {
-      if (codeSize < 12) codeSize++;
-      else {
-        writeCode(clearCode);
-        resetDict();
+  if (indices.length > 0) {
+    let prefix = indices[0];
+    for (let i = 1; i < indices.length; i++) {
+      const next = indices[i];
+      const key = (prefix << 8) | next;
+      const existing = dict.get(key);
+      if (existing !== undefined) {
+        prefix = existing;
+        continue;
       }
+      writeCode(prefix);
+      dict.set(key, nextCode++);
+      if (nextCode > 1 << codeSize) {
+        if (codeSize < 12) codeSize++;
+        else {
+          writeCode(clearCode);
+          resetDict();
+        }
+      }
+      prefix = next;
     }
-    current = String(next);
+    writeCode(prefix);
   }
 
-  writeCode(current.includes(',') ? dict.get(current)! : Number(current));
   writeCode(eoiCode);
 
   if (bitCount > 0) {

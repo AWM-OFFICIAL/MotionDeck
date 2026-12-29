@@ -8,7 +8,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEditor } from '../state/editorStore';
 import type { ExportSettings } from '../core/types';
-import { CANVAS_PRESETS } from '../core/defaults';
 import { ExportError, estimateFileSize, runExport, saveExport, type ExportProgress } from '../export/exporter';
 import type { MediaPool } from '../render/mediaPool';
 import { formatBytes } from '../platform/mediaImport';
@@ -52,7 +51,7 @@ export function ExportDialog({ open, onClose, pool }: Props) {
   const [caps, setCaps] = useState<Capabilities | null>(null);
   const [progress, setProgress] = useState<ExportProgress | null>(null);
   const [error, setError] = useState<{ message: string; hint: string } | null>(null);
-  const [done, setDone] = useState<{ path: string; size: number } | null>(null);
+  const [done, setDone] = useState<{ path: string; size: number; warning?: string } | null>(null);
   const [wholeProject, setWholeProject] = useState(true);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -79,11 +78,24 @@ export function ExportDialog({ open, onClose, pool }: Props) {
   const isVideo = settings.format === 'mp4' || settings.format === 'webm';
   const isStill = settings.format === 'png' || settings.format === 'jpg';
   const estimated = estimateFileSize(settings, duration);
-  const mp4Unavailable = settings.format === 'mp4' && caps !== null && !caps.webCodecs;
+  const videoEncodeUnavailable = isVideo && caps !== null && !caps.webCodecs;
+
+  const sizeOptions = useMemo(
+    () => [
+      { id: 'match', label: 'Match Canvas', size: { ...project.canvas } },
+      { id: '720p', label: '720p HD', size: { width: 1280, height: 720 } },
+      { id: '1080p', label: '1080p Landscape', size: { width: 1920, height: 1080 } },
+      { id: 'portrait', label: '1080p Portrait', size: { width: 1080, height: 1920 } },
+      { id: 'square', label: 'Square', size: { width: 1080, height: 1080 } },
+      { id: '4k', label: '4K UHD', size: { width: 3840, height: 2160 } },
+    ],
+    [project.canvas],
+  );
 
   const start = async () => {
     setError(null);
     setDone(null);
+    useEditor.getState().pause();
     const controller = new AbortController();
     abortRef.current = controller;
 
@@ -100,8 +112,8 @@ export function ExportDialog({ open, onClose, pool }: Props) {
       });
       const path = await saveExport(result.blob, result.filename);
       if (path) {
-        setDone({ path, size: result.blob.size });
-        showToast('Export complete.', 'success');
+        setDone({ path, size: result.blob.size, warning: result.warning });
+        showToast(result.warning ?? 'Export complete.', result.warning ? 'info' : 'success');
       } else {
         setProgress(null);
       }
@@ -147,7 +159,7 @@ export function ExportDialog({ open, onClose, pool }: Props) {
         ) : (
           <>
             <Button onClick={onClose}>Cancel</Button>
-            <Button variant="primary" icon={<IconExport size={14} />} onClick={start} disabled={mp4Unavailable}>
+            <Button variant="primary" icon={<IconExport size={14} />} onClick={start} disabled={videoEncodeUnavailable}>
               Export {settings.format.toUpperCase()}
             </Button>
           </>
@@ -162,6 +174,12 @@ export function ExportDialog({ open, onClose, pool }: Props) {
           <p className="text-[14px] font-semibold text-[var(--color-ink-50)]">Export complete</p>
           <p className="mt-1 max-w-[380px] break-all text-[12px] text-[var(--color-ink-400)]">{done.path}</p>
           <p className="mt-1 text-[12px] text-[var(--color-ink-500)]">{formatBytes(done.size)}</p>
+          {done.warning && (
+            <div className="mt-4 flex max-w-[420px] items-start gap-2 rounded-[8px] border border-[#5c4a1e] bg-[#251e10] px-3 py-2 text-left">
+              <IconAlert size={15} className="mt-0.5 shrink-0 text-[var(--color-warn)]" />
+              <p className="text-[11.5px] leading-relaxed text-[var(--color-ink-200)]">{done.warning}</p>
+            </div>
+          )}
         </div>
       ) : running ? (
         <div className="py-6">
@@ -196,12 +214,13 @@ export function ExportDialog({ open, onClose, pool }: Props) {
             </div>
           )}
 
-          {mp4Unavailable && (
+          {videoEncodeUnavailable && (
             <div className="flex gap-2.5 rounded-[8px] border border-[#5c4a1e] bg-[#251e10] px-3 py-2.5">
               <IconAlert size={16} className="mt-0.5 shrink-0 text-[var(--color-warn)]" />
               <p className="text-[11.5px] leading-relaxed text-[var(--color-ink-200)]">
-                MP4 encoding is unavailable in this environment. Choose WebM or GIF, or use the
-                MotionDeck desktop app.
+                {caps?.isDesktop && caps.platform === 'linux'
+                  ? `Video encoding (${settings.format.toUpperCase()}) requires WebCodecs, which Linux WebKitGTK does not support yet. Export as GIF, PNG, or JPG here — or open MotionDeck in Chrome/Chromium for MP4 & WebM.`
+                  : `${settings.format.toUpperCase()} video encoding requires WebCodecs, which is unavailable in this environment. Export as GIF, PNG, or JPG, or open MotionDeck in a Chromium-based browser.`}
               </p>
             </div>
           )}
@@ -247,7 +266,7 @@ export function ExportDialog({ open, onClose, pool }: Props) {
           <div>
             <p className="mb-2 text-[11px] font-medium text-[var(--color-ink-300)]">Size</p>
             <div className="grid grid-cols-3 gap-1.5">
-              {CANVAS_PRESETS.slice(0, 6).map((preset) => {
+              {sizeOptions.map((preset) => {
                 const active = settings.width === preset.size.width && settings.height === preset.size.height;
                 return (
                   <button

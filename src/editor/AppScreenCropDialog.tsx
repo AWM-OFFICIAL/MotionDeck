@@ -33,6 +33,7 @@ interface Props {
 
 const PRESETS: { id: AppScreenCropMode; label: string }[] = [
   { id: 'detected', label: 'App Screen' },
+  { id: 'websiteWide', label: '16:9 Website' },
   { id: 'androidPortrait', label: 'Android Portrait' },
   { id: 'androidCompact', label: 'Android Compact' },
   { id: 'custom', label: 'Custom' },
@@ -154,7 +155,10 @@ export function AppScreenCropDialog({ open, layerId, onClose }: Props) {
   const [track, setTrack] = useState<CropTrack | null>(null);
   const [trackProgress, setTrackProgress] = useState<number | null>(null);
   const [contentBox, setContentBox] = useState({ x: 0, y: 0, w: 1, h: 1 });
+  const [scrubTime, setScrubTime] = useState(0);
+  const [videoDuration, setVideoDuration] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const cropRef = useRef(crop);
@@ -194,7 +198,19 @@ export function AppScreenCropDialog({ open, layerId, onClose }: Props) {
     setCropMode(layer.appScreen?.cropTrack?.mode === 'tracked' ? 'tracked' : 'static');
     setTrack(layer.appScreen?.cropTrack ?? null);
     setTrackProgress(null);
+    setScrubTime(0);
   }, [open, layer]);
+
+  useEffect(() => {
+    if (!open) {
+      abortRef.current?.abort();
+      abortRef.current = null;
+    }
+    return () => {
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
+  }, [open]);
 
   // Keep content box in sync with stage + video size (object-contain).
   useEffect(() => {
@@ -278,6 +294,9 @@ export function AppScreenCropDialog({ open, layerId, onClose }: Props) {
       setLockedAspect(true);
     } else if (next === 'androidCompact') {
       setAspect(APP_SCREEN_ASPECTS.androidCompact);
+      setLockedAspect(true);
+    } else if (next === 'websiteWide') {
+      setAspect(APP_SCREEN_ASPECTS.websiteWide);
       setLockedAspect(true);
     } else if (next === 'detected' && detected) {
       setAspect(detected.aspect);
@@ -473,22 +492,12 @@ export function AppScreenCropDialog({ open, layerId, onClose }: Props) {
                     variant="ghost"
                     onClick={() => {
                       if (!track) return;
-                      setTrack(upsertManualCropKeyframe(track, 0, crop));
-                      showToast('Edit Tracking · correction keyframe at 0:00. Adjust the box and add more.', 'info');
+                      const t = Number(scrubTime.toFixed(2));
+                      setTrack(upsertManualCropKeyframe(track, t, crop));
+                      showToast(`Correction keyframe added at ${t.toFixed(2)}s.`, 'info');
                     }}
                   >
-                    Edit Tracking
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      if (!track) return;
-                      setTrack(upsertManualCropKeyframe(track, 0, crop));
-                      showToast('Correction keyframe added at the start.', 'info');
-                    }}
-                  >
-                    Add correction
+                    Add correction at {scrubTime.toFixed(1)}s
                   </Button>
                 </>
               )}
@@ -532,6 +541,7 @@ export function AppScreenCropDialog({ open, layerId, onClose }: Props) {
         >
           {url ? (
             <video
+              ref={videoRef}
               src={url}
               muted
               playsInline
@@ -547,7 +557,11 @@ export function AppScreenCropDialog({ open, layerId, onClose }: Props) {
               onLoadedMetadata={(e) => {
                 const v = e.currentTarget;
                 if (v.videoWidth > 0) setVideoSize({ w: v.videoWidth, h: v.videoHeight });
-                v.currentTime = Math.min(0.5, (v.duration || 1) * 0.1);
+                const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : layer?.duration ?? 0;
+                setVideoDuration(dur);
+                const initTime = Math.min(0.5, (dur || 1) * 0.1);
+                v.currentTime = initTime;
+                setScrubTime(initTime);
               }}
             />
           ) : (
@@ -613,6 +627,31 @@ export function AppScreenCropDialog({ open, layerId, onClose }: Props) {
             </>
           )}
         </div>
+
+        {url && videoDuration > 0 && (
+          <div className="flex items-center gap-2.5">
+            <span className="tabular w-12 text-[11px] text-[var(--color-ink-400)]">
+              {scrubTime.toFixed(1)}s
+            </span>
+            <input
+              type="range"
+              aria-label="Preview time"
+              min={0}
+              max={videoDuration}
+              step={0.05}
+              value={Math.min(scrubTime, videoDuration)}
+              onChange={(e) => {
+                const t = Number(e.target.value);
+                setScrubTime(t);
+                if (videoRef.current) videoRef.current.currentTime = t;
+              }}
+              className="flex-1"
+            />
+            <span className="tabular w-12 text-right text-[11px] text-[var(--color-ink-500)]">
+              {videoDuration.toFixed(1)}s
+            </span>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Metric label="Left" value={`${Math.round(crop.x * 100)}%`} />

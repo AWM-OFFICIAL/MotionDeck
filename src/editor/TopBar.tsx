@@ -1,16 +1,18 @@
 import clsx from 'clsx';
 import { useEditor } from '../state/editorStore';
+import { formatShortcut } from '../platform/env';
 import { Button, IconButton, Segmented, Spinner, Tooltip } from '../ui/primitives';
-import { IconBack, IconExport, IconHelp, IconPlay, IconRedo, IconUndo } from '../ui/icons';
+import { IconBack, IconExport, IconHelp, IconPlay, IconRedo, IconSearch, IconUndo } from '../ui/icons';
 
 interface Props {
   onExit: () => void;
   onExport: () => void;
   onPreview: () => void;
   onHelp: () => void;
+  onOpenPalette?: () => void;
 }
 
-export function TopBar({ onExit, onExport, onPreview, onHelp }: Props) {
+export function TopBar({ onExit, onExport, onPreview, onHelp, onOpenPalette }: Props) {
   const name = useEditor((s) => s.project.name);
   const renameProject = useEditor((s) => s.renameProject);
   const undo = useEditor((s) => s.undo);
@@ -74,23 +76,46 @@ export function TopBar({ onExit, onExport, onPreview, onHelp }: Props) {
 
         <div className="mx-1 h-5 w-px bg-[var(--color-ink-700)]" />
 
-        <IconButton label="Help — how to use MotionDeck" onClick={onHelp}>
-          <IconHelp size={15} />
-        </IconButton>
+        {onOpenPalette && (
+          <Tooltip content={`Command palette (${formatShortcut('Ctrl+K')})`}>
+            <button
+              type="button"
+              onClick={onOpenPalette}
+              aria-label={`Command palette (${formatShortcut('Ctrl+K')})`}
+              className="hidden h-7 items-center gap-1.5 rounded-[7px] border border-[var(--color-ink-700)] bg-[var(--color-ink-900)] px-2 text-[11.5px] text-[var(--color-ink-300)] transition-colors hover:border-[var(--color-ink-500)] hover:text-[var(--color-ink-50)] sm:inline-flex"
+            >
+              <IconSearch size={12} />
+              <span>Commands</span>
+              <kbd className="rounded-[4px] border border-white/10 bg-[var(--color-ink-800)] px-1 text-[10px] text-[var(--color-ink-400)]">
+                {formatShortcut('Ctrl+K')}
+              </kbd>
+            </button>
+          </Tooltip>
+        )}
 
-        <IconButton label="Undo (Ctrl+Z)" onClick={undo} disabled={!canUndo}>
+        <Tooltip content="User guide (?)">
+          <Button size="sm" variant="ghost" icon={<IconHelp size={14} />} onClick={onHelp}>
+            Guide
+          </Button>
+        </Tooltip>
+
+        <IconButton label={`Undo (${formatShortcut('Ctrl+Z')})`} onClick={undo} disabled={!canUndo}>
           <IconUndo size={15} />
         </IconButton>
-        <IconButton label="Redo (Ctrl+Shift+Z)" onClick={redo} disabled={!canRedo}>
+        <IconButton label={`Redo (${formatShortcut('Ctrl+Shift+Z')})`} onClick={redo} disabled={!canRedo}>
           <IconRedo size={15} />
         </IconButton>
 
-        <Button size="sm" icon={<IconPlay size={13} />} onClick={onPreview}>
-          Preview
-        </Button>
-        <Button size="sm" variant="primary" icon={<IconExport size={14} />} onClick={onExport}>
-          Export
-        </Button>
+        <Tooltip content="Play from start (Space)">
+          <Button size="sm" icon={<IconPlay size={13} />} onClick={onPreview}>
+            Preview
+          </Button>
+        </Tooltip>
+        <Tooltip content={`Export (${formatShortcut('Ctrl+E')})`}>
+          <Button size="sm" variant="primary" icon={<IconExport size={14} />} onClick={onExport}>
+            Export
+          </Button>
+        </Tooltip>
       </div>
     </header>
   );

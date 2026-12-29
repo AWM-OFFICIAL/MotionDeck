@@ -23,6 +23,31 @@ function drawArrow(ctx: Ctx, size: number) {
   ctx.closePath();
 }
 
+/** Pointing hand cursor for website buttons and links, tip anchored at (0, 0). */
+function drawPointerHand(ctx: Ctx, size: number) {
+  const s = size / 24;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(0, -1.6 * s, 1.8 * s, -1.6 * s);
+  ctx.quadraticCurveTo(3.6 * s, -1.6 * s, 3.6 * s, 0.2 * s);
+  ctx.lineTo(3.6 * s, 7.6 * s);
+  ctx.lineTo(5.6 * s, 6.9 * s);
+  ctx.quadraticCurveTo(7.4 * s, 6.6 * s, 7.7 * s, 8.6 * s);
+  ctx.lineTo(9.8 * s, 8.0 * s);
+  ctx.quadraticCurveTo(11.4 * s, 7.9 * s, 11.7 * s, 9.8 * s);
+  ctx.lineTo(13.5 * s, 9.4 * s);
+  ctx.quadraticCurveTo(15.2 * s, 9.6 * s, 15.2 * s, 12.2 * s);
+  ctx.lineTo(14.8 * s, 16.4 * s);
+  ctx.quadraticCurveTo(14.5 * s, 21.0 * s, 9.6 * s, 21.5 * s);
+  ctx.lineTo(5.2 * s, 21.5 * s);
+  ctx.quadraticCurveTo(2.0 * s, 21.5 * s, -0.4 * s, 17.6 * s);
+  ctx.lineTo(-4.4 * s, 12.6 * s);
+  ctx.quadraticCurveTo(-5.6 * s, 11.0 * s, -4.0 * s, 9.7 * s);
+  ctx.quadraticCurveTo(-2.6 * s, 8.7 * s, -1.2 * s, 10.2 * s);
+  ctx.lineTo(0, 11.4 * s);
+  ctx.closePath();
+}
+
 export interface CursorDrawContext {
   /** Canvas-space pixel position of the cursor. */
   x: number;
@@ -61,6 +86,14 @@ export function drawCursor(ctx: Ctx, spec: CursorSpec, c: CursorDrawContext): vo
 
   drawClickEffect(ctx, spec, c, base);
 
+  // Tactile press-bounce on click impact.
+  let pressScale = 1;
+  if (c.sinceClick !== null && c.sinceClick >= 0 && c.sinceClick < 0.22) {
+    const t = c.sinceClick / 0.22;
+    pressScale = t < 0.35 ? 1 - 0.18 * (t / 0.35) : 0.82 + 0.18 * ((t - 0.35) / 0.65);
+  }
+  ctx.scale(pressScale, pressScale);
+
   if (spec.style === 'dot') {
     if (spec.shadow) {
       ctx.shadowColor = 'rgba(0,0,0,0.55)';
@@ -74,6 +107,20 @@ export function drawCursor(ctx: Ctx, spec: CursorSpec, c: CursorDrawContext): vo
     ctx.shadowColor = 'transparent';
     ctx.lineWidth = base * 0.07;
     ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.stroke();
+  } else if (spec.style === 'pointer') {
+    if (spec.shadow) {
+      ctx.shadowColor = 'rgba(0,0,0,0.5)';
+      ctx.shadowBlur = base * 0.35;
+      ctx.shadowOffsetY = base * 0.09;
+    }
+    drawPointerHand(ctx, base * 0.95);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.lineWidth = base * 0.06;
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.lineJoin = 'round';
     ctx.stroke();
   } else {
     if (spec.shadow) {
@@ -146,6 +193,29 @@ function drawClickEffect(ctx: Ctx, spec: CursorSpec, c: CursorDrawContext, base:
       ctx.stroke();
       break;
     }
+    case 'burst': {
+      const ringR = base * (0.35 + eased * 2.1);
+      ctx.beginPath();
+      ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+      ctx.strokeStyle = withAlpha(spec.clickColor, (1 - eased) * 0.72);
+      ctx.lineWidth = base * 0.11 * (1 - eased * 0.5);
+      ctx.stroke();
+
+      const rayCount = 8;
+      ctx.strokeStyle = withAlpha(spec.clickColor, (1 - eased) * 0.92);
+      ctx.lineWidth = Math.max(1.5, base * 0.11 * (1 - eased * 0.45));
+      ctx.lineCap = 'round';
+      const inner = base * (0.45 + eased * 1.65);
+      const outer = base * (1.05 + eased * 2.45);
+      for (let i = 0; i < rayCount; i++) {
+        const angle = (i / rayCount) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+        ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
+        ctx.stroke();
+      }
+      break;
+    }
     case 'highlight': {
       const r = base * 1.5 * scale;
       ctx.beginPath();
@@ -189,6 +259,7 @@ export function withAlpha(color: string, alpha: number): string {
 
 export const CURSOR_STYLE_OPTIONS: { id: CursorSpec['style']; label: string }[] = [
   { id: 'standard', label: 'Standard' },
+  { id: 'pointer', label: 'Web Hand' },
   { id: 'highlight', label: 'Highlight' },
   { id: 'softCircle', label: 'Soft Circle' },
   { id: 'dot', label: 'Dot' },
@@ -201,5 +272,6 @@ export const CLICK_EFFECT_OPTIONS: { id: CursorSpec['click']; label: string }[] 
   { id: 'pulse', label: 'Pulse' },
   { id: 'ring', label: 'Ring' },
   { id: 'shockwave', label: 'Shockwave' },
+  { id: 'burst', label: 'Spark Burst' },
   { id: 'highlight', label: 'Highlight' },
 ];

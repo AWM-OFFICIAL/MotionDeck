@@ -97,6 +97,8 @@ export function nestedAppScreenWorld(
     blur: ht.blur + vt.blur,
     cornerRadiusDelta: vt.cornerRadiusDelta,
     reveal: 1,
+    tiltX: ht.tiltX + vt.tiltX,
+    tiltY: ht.tiltY + vt.tiltY,
     screenW: screen.w,
     screenH: screen.h,
     screenRadius: screen.radius,

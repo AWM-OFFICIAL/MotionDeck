@@ -18,6 +18,7 @@ import {
 } from '../core/defaults';
 import { importMedia, kindForFile, formatBytes, guessMime } from '../platform/mediaImport';
 import { TEMPLATES, TEMPLATE_CATEGORIES, applyTemplate, getTemplate } from '../library/templates';
+import { buildFocusPointsFromClicks } from '../core/camera';
 import type { CalloutLayer, MediaAsset, ShapeLayer, TemplateDefinition } from '../core/types';
 import { Button, EmptyState, IconButton, PanelSection, TextInput, Tooltip } from '../ui/primitives';
 import {
@@ -27,7 +28,10 @@ import {
   IconCursor,
   IconDevice,
   IconElements,
+  IconEye,
+  IconEyeOff,
   IconImport,
+  IconLock,
   IconMedia,
   IconProject,
   IconRecord,
@@ -36,6 +40,7 @@ import {
   IconTemplates,
   IconText,
   IconTrash,
+  IconUnlock,
 } from '../ui/icons';
 
 const NAV: { id: SidebarSection; label: string; icon: typeof IconRecord }[] = [
@@ -244,10 +249,34 @@ function TemplatesPanel() {
 
   const apply = (template: TemplateDefinition) => {
     const result = applyTemplate(template, { scenes: project.scenes, canvas: project.canvas });
+    // Hydrate focus points from existing recorded/detected clicks for click-driven templates.
+    const hydratedScenes = result.scenes.map((scene) => ({
+      ...scene,
+      layers: scene.layers.map((layer) => {
+        if (
+          layer.type === 'video' &&
+          (layer.camera.mode === 'followClicks' || layer.camera.mode === 'smoothFocus') &&
+          layer.camera.focusPoints.length === 0
+        ) {
+          const asset = project.assets.find((a) => a.id === layer.assetId);
+          const cursor = asset?.recording?.cursor ?? [];
+          if (cursor.some((e) => e.down)) {
+            return {
+              ...layer,
+              camera: {
+                ...layer.camera,
+                focusPoints: buildFocusPointsFromClicks(layer, cursor, { zoom: layer.camera.zoom }),
+              },
+            };
+          }
+        }
+        return layer;
+      }),
+    }));
     replaceProject(`Apply ${template.name}`, {
       ...project,
       canvas: result.canvas,
-      scenes: result.scenes,
+      scenes: hydratedScenes,
       fps: template.fps,
       templateId: template.id,
       isSample: false,
@@ -449,6 +478,8 @@ function ElementsPanel() {
   ];
 
   const callouts: { kind: CalloutLayer['callout']; label: string; keywords: string }[] = [
+    { kind: 'clickRipple', label: 'Click Ripple', keywords: 'callout click tap ripple website animation' },
+    { kind: 'cursorClick', label: 'Cursor Click', keywords: 'callout cursor click pointer website animation' },
     { kind: 'circle', label: 'Circle', keywords: 'callout circle' },
     { kind: 'roundedRect', label: 'Box', keywords: 'callout box' },
     { kind: 'highlight', label: 'Highlight', keywords: 'callout highlight' },
@@ -535,6 +566,93 @@ function ElementsPanel() {
                   }}
                 />
               )}
+              {match('Badge Pill', 'text badge pill new promo essential graphics') && (
+                <ElementButton
+                  icon={<IconText size={15} />}
+                  label="Badge Pill"
+                  onClick={() => {
+                    const layer = createTextLayer('NEW');
+                    layer.name = 'Badge Pill';
+                    layer.fontSize = 24;
+                    layer.fontWeight = 800;
+                    layer.letterSpacing = 3;
+                    layer.color = '#04262C';
+                    layer.maxWidth = 360;
+                    layer.background = { color: '#22D3EE', padding: 14, radius: 999 };
+                    layer.motion = { ...layer.motion, entrance: 'pop', entranceDuration: 0.4, feel: 'snappy' };
+                    add(layer, 'Add badge pill');
+                  }}
+                />
+              )}
+              {match('Kinetic Title', 'text kinetic title word reveal motion essential graphics') && (
+                <ElementButton
+                  icon={<IconText size={15} />}
+                  label="Kinetic Title"
+                  onClick={() => {
+                    const layer = createTextLayer('Ship faster with motion');
+                    layer.name = 'Kinetic Title';
+                    layer.fontSize = 82;
+                    layer.fontWeight = 800;
+                    layer.animation = 'wordReveal';
+                    layer.motion = {
+                      ...layer.motion,
+                      entrance: 'slideUp',
+                      entranceDuration: 0.75,
+                      exit: 'fade',
+                      feel: 'elastic',
+                    };
+                    add(layer, 'Add kinetic title');
+                  }}
+                />
+              )}
+              {match('Lower Third', 'text lower third name title speaker caption essential graphics') && (
+                <ElementButton
+                  icon={<IconText size={15} />}
+                  label="Lower Third"
+                  onClick={() => {
+                    const start = Math.round(playhead * 100) / 100;
+                    const canvas = useEditor.getState().project.canvas;
+                    const xBase = -canvas.width * 0.28;
+                    const yBase = canvas.height * 0.34;
+                    const bar = createShapeLayer('rect');
+                    bar.name = 'Lower Third Bar';
+                    bar.start = start;
+                    bar.duration = 4;
+                    bar.size = { width: 8, height: 92 };
+                    bar.cornerRadius = 4;
+                    bar.fill = '#22D3EE';
+                    bar.position = { x: xBase - 180, y: yBase };
+                    bar.motion = { ...bar.motion, entrance: 'scale', entranceDuration: 0.4, exit: 'fade', feel: 'snappy' };
+
+                    const name = createTextLayer('Alex Rivera');
+                    name.name = 'Lower Third Name';
+                    name.start = start + 0.08;
+                    name.duration = 3.92;
+                    name.fontSize = 42;
+                    name.fontWeight = 700;
+                    name.align = 'left';
+                    name.maxWidth = 600;
+                    name.position = { x: xBase + 140, y: yBase - 18 };
+                    name.motion = { ...name.motion, entrance: 'slideRight', entranceDuration: 0.45, exit: 'fade', feel: 'smooth' };
+
+                    const role = createTextLayer('Product Designer');
+                    role.name = 'Lower Third Subtitle';
+                    role.start = start + 0.16;
+                    role.duration = 3.84;
+                    role.fontSize = 24;
+                    role.fontWeight = 500;
+                    role.color = '#9EA6B3';
+                    role.align = 'left';
+                    role.maxWidth = 600;
+                    role.position = { x: xBase + 140, y: yBase + 26 };
+                    role.motion = { ...role.motion, entrance: 'slideRight', entranceDuration: 0.5, exit: 'fade', feel: 'smooth' };
+
+                    addLayer(bar, 'Add lower third bar');
+                    addLayer(name, 'Add lower third name');
+                    addLayer(role, 'Add lower third');
+                  }}
+                />
+              )}
             </div>
           </PanelSection>
 
@@ -610,20 +728,20 @@ function LayersList() {
         <ul className="space-y-0.5">
           {layers.map((layer, visualIndex) => {
             const realIndex = scene.layers.length - 1 - visualIndex;
-            const glyph =
+            const LayerIcon =
               layer.type === 'text'
-                ? 'T'
+                ? IconText
                 : layer.type === 'shape'
                   ? layer.shape === 'arrow'
-                    ? '→'
-                    : '▣'
+                    ? IconArrow
+                    : IconShape
                   : layer.type === 'callout'
-                    ? '●'
-                    : layer.type === 'video'
-                      ? '▶'
+                    ? IconCallout
+                    : layer.type === 'frame'
+                      ? IconDevice
                       : layer.type === 'audio'
-                        ? '♪'
-                        : '▣';
+                        ? IconAudio
+                        : IconMedia;
             return (
               <li
                 key={layer.id}
@@ -643,21 +761,24 @@ function LayersList() {
                   selectedIds.includes(layer.id)
                     ? 'bg-[rgba(34,211,238,0.12)]'
                     : 'hover:bg-white/[0.04]',
-                  layer.hidden && 'opacity-45',
+                  layer.hidden && 'opacity-60',
                 )}
               >
                 <button
                   type="button"
-                  aria-label={layer.hidden ? 'Show' : 'Hide'}
+                  aria-label={layer.hidden ? 'Show layer' : 'Hide layer'}
                   onClick={(e) => {
                     e.stopPropagation();
                     updateLayer(layer.id, { hidden: !layer.hidden }, 'Toggle visibility');
                   }}
-                  className="w-4 text-[11px] text-[var(--color-ink-400)] hover:text-white"
+                  className={clsx(
+                    'flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--color-ink-400)] transition-opacity hover:text-white',
+                    layer.hidden ? 'opacity-100 text-[var(--color-warn)]' : 'opacity-60 group-hover:opacity-100 focus-visible:opacity-100',
+                  )}
                 >
-                  {layer.hidden ? '–' : '👁'}
+                  {layer.hidden ? <IconEyeOff size={13} /> : <IconEye size={13} />}
                 </button>
-                <span className="w-4 text-center text-[11px] text-[var(--color-ink-500)]">{glyph}</span>
+                <LayerIcon size={13} className="shrink-0 text-[var(--color-ink-400)]" />
                 {editingId === layer.id ? (
                   <input
                     autoFocus
@@ -686,14 +807,17 @@ function LayersList() {
                 )}
                 <button
                   type="button"
-                  aria-label={layer.locked ? 'Unlock' : 'Lock'}
+                  aria-label={layer.locked ? 'Unlock layer' : 'Lock layer'}
                   onClick={(e) => {
                     e.stopPropagation();
                     updateLayer(layer.id, { locked: !layer.locked }, 'Toggle lock');
                   }}
-                  className="text-[10px] text-[var(--color-ink-500)] opacity-0 group-hover:opacity-100"
+                  className={clsx(
+                    'flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--color-ink-400)] transition-opacity hover:text-white',
+                    layer.locked ? 'opacity-100 text-[var(--color-warn)]' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
+                  )}
                 >
-                  {layer.locked ? '🔒' : '○'}
+                  {layer.locked ? <IconLock size={12} /> : <IconUnlock size={12} />}
                 </button>
               </li>
             );

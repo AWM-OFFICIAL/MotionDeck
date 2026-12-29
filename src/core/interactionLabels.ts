@@ -44,13 +44,17 @@ async function seekFrame(
   video: HTMLVideoElement,
   time: number,
 ): Promise<void> {
+  const target = Math.max(0, Math.min(time, (video.duration || time) - 0.05));
+  if (Math.abs(video.currentTime - target) < 0.01) return;
   await new Promise<void>((resolve) => {
-    const onSeeked = () => {
-      video.removeEventListener('seeked', onSeeked);
+    const done = () => {
+      clearTimeout(timer);
+      video.removeEventListener('seeked', done);
       resolve();
     };
-    video.addEventListener('seeked', onSeeked);
-    video.currentTime = Math.max(0, Math.min(time, (video.duration || time) - 0.05));
+    const timer = setTimeout(done, 3000);
+    video.addEventListener('seeked', done);
+    video.currentTime = target;
   });
 }
 
@@ -69,6 +73,13 @@ export async function labelDetectedInteractions(
   if (interactions.length === 0) return interactions;
 
   const detector = getTextDetector();
+  if (!detector) {
+    return interactions.map((ix, i) => ({
+      ...ix,
+      label: positionLabel(ix.x, ix.y, cropAtTime(opts.layer, ix.time)) || `Tap ${i + 1}`,
+    }));
+  }
+
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
@@ -76,42 +87,53 @@ export async function labelDetectedInteractions(
   video.crossOrigin = 'anonymous';
   video.src = opts.videoUrl;
 
-  await new Promise<void>((resolve, reject) => {
-    video.onloadeddata = () => resolve();
-    video.onerror = () => reject(new Error('decode'));
-  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        video.onloadeddata = null;
+        video.onerror = null;
+        reject(new Error('decode'));
+      }, 15000);
+      video.onloadeddata = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      video.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error('decode'));
+      };
+    });
 
-  const vw = video.videoWidth || 1280;
-  const vh = video.videoHeight || 720;
-  const canvas = document.createElement('canvas');
-  const patch = 160;
-  canvas.width = patch;
-  canvas.height = patch;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) {
-    return interactions.map((ix, i) => ({
-      ...ix,
-      label: positionLabel(ix.x, ix.y, cropAtTime(opts.layer, ix.time)) || `Tap ${i + 1}`,
-    }));
-  }
+    const vw = video.videoWidth || 1280;
+    const vh = video.videoHeight || 720;
+    const canvas = document.createElement('canvas');
+    const patch = 160;
+    canvas.width = patch;
+    canvas.height = patch;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) {
+      return interactions.map((ix, i) => ({
+        ...ix,
+        label: positionLabel(ix.x, ix.y, cropAtTime(opts.layer, ix.time)) || `Tap ${i + 1}`,
+      }));
+    }
 
-  for (let i = 0; i < interactions.length; i++) {
-    if (opts.signal?.aborted) break;
-    const ix = interactions[i];
-    const crop = cropAtTime(opts.layer, ix.time);
-    let label = positionLabel(ix.x, ix.y, crop);
+    for (let i = 0; i < interactions.length; i++) {
+      if (opts.signal?.aborted) break;
+      const ix = interactions[i];
+      const crop = cropAtTime(opts.layer, ix.time);
+      let label = positionLabel(ix.x, ix.y, crop);
 
-    try {
-      await seekFrame(video, opts.layer.trimStart + ix.time);
-      const cx = ix.x * vw;
-      const cy = ix.y * vh;
-      const sx = Math.max(0, Math.min(vw - patch, cx - patch / 2));
-      const sy = Math.max(0, Math.min(vh - patch, cy - patch / 2));
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, patch, patch);
-      ctx.drawImage(video, sx, sy, patch, patch, 0, 0, patch, patch);
+      try {
+        await seekFrame(video, opts.layer.trimStart + ix.time * opts.layer.playbackRate);
+        const cx = ix.x * vw;
+        const cy = ix.y * vh;
+        const sx = Math.max(0, Math.min(vw - patch, cx - patch / 2));
+        const sy = Math.max(0, Math.min(vh - patch, cy - patch / 2));
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, patch, patch);
+        ctx.drawImage(video, sx, sy, patch, patch, 0, 0, patch, patch);
 
-      if (detector) {
         const hits = await detector.detect(canvas);
         // Prefer the box closest to the tap centre
         let best: { score: number; text: string } | null = null;
@@ -125,17 +147,18 @@ export async function labelDetectedInteractions(
           if (!best || score > best.score) best = { score, text };
         }
         if (best && best.score > 0.01) label = best.text;
+      } catch {
+        /* keep position label */
       }
-    } catch {
-      /* keep position label */
+
+      interactions[i] = { ...ix, label };
     }
 
-    interactions[i] = { ...ix, label };
+    return interactions;
+  } finally {
+    video.removeAttribute('src');
+    video.load();
   }
-
-  video.removeAttribute('src');
-  video.load();
-  return interactions;
 }
 
 export function hasTextDetectionSupport(): boolean {

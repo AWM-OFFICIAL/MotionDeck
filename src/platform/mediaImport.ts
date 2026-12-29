@@ -35,7 +35,12 @@ export function measureDuration(el: HTMLMediaElement): Promise<number> {
       resolve(el.duration);
       return;
     }
+    const timer = setTimeout(() => {
+      el.removeEventListener('seeked', onSeeked);
+      resolve(Number.isFinite(el.duration) ? el.duration : 0);
+    }, 4000);
     const onSeeked = () => {
+      clearTimeout(timer);
       el.removeEventListener('seeked', onSeeked);
       const d = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : el.currentTime;
       el.currentTime = 0;
@@ -44,10 +49,6 @@ export function measureDuration(el: HTMLMediaElement): Promise<number> {
     el.addEventListener('seeked', onSeeked);
     // Seeking past the end makes the browser scan for the true end timestamp.
     el.currentTime = 1e9;
-    setTimeout(() => {
-      el.removeEventListener('seeked', onSeeked);
-      resolve(Number.isFinite(el.duration) ? el.duration : 0);
-    }, 4000);
   });
 }
 
@@ -61,20 +62,31 @@ export async function probeVideo(blob: Blob): Promise<ProbeResult> {
 
   try {
     await new Promise<void>((resolve, reject) => {
-      video.onloadedmetadata = () => resolve();
-      video.onerror = () => reject(new Error('This video file could not be read.'));
-      setTimeout(() => reject(new Error('Timed out reading this video.')), 20000);
+      const timer = setTimeout(() => {
+        video.onloadedmetadata = null;
+        video.onerror = null;
+        reject(new Error('Timed out reading this video.'));
+      }, 20000);
+      video.onloadedmetadata = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      video.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error('This video file could not be read.'));
+      };
     });
 
     // WebM from MediaRecorder often reports 0×0 until a frame is decoded.
     if (video.videoWidth < 2 || video.videoHeight < 2) {
       await new Promise<void>((resolve) => {
         const done = () => {
+          clearTimeout(timer);
           video.removeEventListener('loadeddata', done);
           resolve();
         };
+        const timer = setTimeout(done, 4000);
         video.addEventListener('loadeddata', done);
-        setTimeout(done, 4000);
       });
     }
     if (video.videoWidth < 2 || video.videoHeight < 2) {
@@ -93,6 +105,7 @@ export async function probeVideo(blob: Blob): Promise<ProbeResult> {
   } finally {
     URL.revokeObjectURL(url);
     video.src = '';
+    video.load();
   }
 }
 
@@ -103,45 +116,66 @@ export async function probeAudio(blob: Blob): Promise<ProbeResult> {
   audio.src = url;
   try {
     await new Promise<void>((resolve, reject) => {
-      audio.onloadedmetadata = () => resolve();
-      audio.onerror = () => reject(new Error('This audio file could not be read.'));
-      setTimeout(() => reject(new Error('Timed out reading this audio file.')), 15000);
+      const timer = setTimeout(() => {
+        audio.onloadedmetadata = null;
+        audio.onerror = null;
+        reject(new Error('Timed out reading this audio file.'));
+      }, 15000);
+      audio.onloadedmetadata = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      audio.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error('This audio file could not be read.'));
+      };
     });
     return { duration: await measureDuration(audio) };
   } finally {
     URL.revokeObjectURL(url);
+    audio.src = '';
   }
 }
 
 export async function probeImage(blob: Blob): Promise<ProbeResult> {
   const bitmap = await createImageBitmap(blob);
-  const scale = Math.min(1, 320 / bitmap.width);
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const result = {
-    duration: 0,
-    width: bitmap.width,
-    height: bitmap.height,
-    thumbnail: canvas.toDataURL('image/jpeg', 0.7),
-  };
-  bitmap.close();
-  return result;
+  try {
+    if (bitmap.width < 1 || bitmap.height < 1) {
+      throw new Error('This image has invalid dimensions.');
+    }
+    const scale = Math.min(1, 320 / bitmap.width);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext('2d');
+    if (ctx) ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return {
+      duration: 0,
+      width: bitmap.width,
+      height: bitmap.height,
+      thumbnail: ctx ? canvas.toDataURL('image/jpeg', 0.7) : undefined,
+    };
+  } finally {
+    bitmap.close();
+  }
 }
 
 /** Captures a single frame as a small JPEG data URL for the media bin. */
 export async function grabFrame(video: HTMLVideoElement, time: number): Promise<string | undefined> {
   try {
-    await new Promise<void>((resolve) => {
-      const onSeeked = () => {
-        video.removeEventListener('seeked', onSeeked);
-        resolve();
-      };
-      video.addEventListener('seeked', onSeeked);
-      video.currentTime = Math.max(0, time);
-      setTimeout(resolve, 3000);
-    });
+    const target = Math.max(0, time);
+    if (Math.abs(video.currentTime - target) >= 0.01) {
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          video.removeEventListener('seeked', done);
+          resolve();
+        };
+        const timer = setTimeout(done, 3000);
+        video.addEventListener('seeked', done);
+        video.currentTime = target;
+      });
+    }
 
     const width = 320;
     const height = Math.round((video.videoHeight / Math.max(video.videoWidth, 1)) * width) || 180;

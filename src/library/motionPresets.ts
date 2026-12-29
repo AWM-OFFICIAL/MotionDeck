@@ -45,6 +45,7 @@ export const MOTION_PRESETS: MotionPreset[] = [
   { id: 'blurIn', label: 'Blur In', group: 'smooth', category: 'entrance', description: 'Resolves from soft focus.', patch: { entrance: 'blurIn', entranceDuration: 0.8, feel: 'cinematic' }, preview: 'blur' },
   { id: 'floatIn', label: 'Float In', group: 'smooth', category: 'entrance', description: 'Soft upward settle.', patch: { entrance: 'floatIn', entranceDuration: 0.85, feel: 'smooth' }, preview: 'float' },
   { id: 'reveal', label: 'Reveal', group: 'smooth', category: 'entrance', description: 'Clean masked reveal.', patch: { entrance: 'reveal', entranceDuration: 0.7, feel: 'smooth' }, preview: 'scale' },
+  { id: 'tiltIn', label: '3D Tilt In', group: 'cinematic', category: 'entrance', description: 'Enters with sleek 3D perspective.', patch: { entrance: 'tiltIn', entranceDuration: 0.85, feel: 'smooth' }, preview: 'rise' },
 
   // —— Emphasis (idle) ——
   { id: 'pulse', label: 'Pulse', group: 'energetic', category: 'emphasis', description: 'Subtle scale pulse.', patch: { idle: 'pulse', intensity: 1, feel: 'smooth' }, preview: 'pulse' },
@@ -55,6 +56,7 @@ export const MOTION_PRESETS: MotionPreset[] = [
   { id: 'bounce', label: 'Bounce', group: 'energetic', category: 'emphasis', description: 'Premium spring bounce.', patch: { idle: 'bounce', intensity: 0.9, feel: 'elastic' }, preview: 'pop' },
   { id: 'punch', label: 'Punch', group: 'energetic', category: 'emphasis', description: 'Brief scale emphasis.', patch: { idle: 'punchIn', intensity: 1.1, feel: 'snappy' }, preview: 'pop' },
   { id: 'highlight', label: 'Highlight', group: 'smooth', category: 'emphasis', description: 'Draws attention without moving much.', patch: { idle: 'highlight', intensity: 1, feel: 'smooth' }, preview: 'pulse' },
+  { id: 'tiltFloat', label: '3D Sway', group: 'cinematic', category: 'emphasis', description: 'Gentle 3D hero tilt motion.', patch: { idle: 'tiltFloat', intensity: 0.9, feel: 'smooth' }, preview: 'float' },
 
   // —— Exit ——
   { id: 'fadeOut', label: 'Fade Out', group: 'basic', category: 'exit', description: 'Smooth opacity fade.', patch: { exit: 'fade', exitDuration: 0.5, feel: 'smooth' }, preview: 'fade' },
@@ -114,6 +116,7 @@ export const ENTRANCE_OPTIONS: { id: EntrancePreset; label: string }[] = [
   { id: 'blurIn', label: 'Blur In' },
   { id: 'floatIn', label: 'Float In' },
   { id: 'reveal', label: 'Reveal' },
+  { id: 'tiltIn', label: '3D Tilt In' },
 ];
 
 export const EXIT_OPTIONS: { id: ExitPreset; label: string }[] = [
@@ -143,6 +146,7 @@ export const IDLE_OPTIONS: { id: IdlePreset; label: string }[] = [
   { id: 'glow', label: 'Glow' },
   { id: 'shake', label: 'Shake' },
   { id: 'highlight', label: 'Highlight' },
+  { id: 'tiltFloat', label: '3D Sway' },
 ];
 
 export const FEEL_OPTIONS: { id: MovementFeel; label: string }[] = [

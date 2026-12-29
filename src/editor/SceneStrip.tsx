@@ -1,5 +1,6 @@
 /** Horizontal scene strip. Scenes play in order; this is the storyboard view. */
 
+import { useState } from 'react';
 import clsx from 'clsx';
 import { useEditor } from '../state/editorStore';
 import { IconButton } from '../ui/primitives';
@@ -30,6 +31,7 @@ export function SceneStrip() {
   const duplicateScene = useEditor((s) => s.duplicateScene);
   const deleteScene = useEditor((s) => s.deleteScene);
   const moveScene = useEditor((s) => s.moveScene);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
   return (
     <div className="hairline-t flex h-[78px] shrink-0 items-center gap-2 overflow-x-auto bg-[var(--color-ink-900)] px-3">
@@ -38,13 +40,22 @@ export function SceneStrip() {
           key={scene.id}
           draggable
           onDragStart={(e) => e.dataTransfer.setData('text/scene-index', String(index))}
-          onDragOver={(e) => e.preventDefault()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (dragOverIndex !== index) setDragOverIndex(index);
+          }}
+          onDragLeave={() => setDragOverIndex((cur) => (cur === index ? null : cur))}
+          onDragEnd={() => setDragOverIndex(null)}
           onDrop={(e) => {
             e.preventDefault();
+            setDragOverIndex(null);
             const from = Number(e.dataTransfer.getData('text/scene-index'));
             if (Number.isInteger(from) && from !== index) moveScene(from, index);
           }}
-          className="group relative shrink-0"
+          className={clsx(
+            'group relative shrink-0',
+            dragOverIndex === index && 'before:absolute before:-left-1.5 before:top-1 before:bottom-1 before:w-0.5 before:rounded-full before:bg-[var(--color-accent)]',
+          )}
         >
           <button
             type="button"
@@ -52,9 +63,11 @@ export function SceneStrip() {
             aria-current={index === activeIndex}
             className={clsx(
               'flex h-[54px] w-[104px] flex-col justify-end overflow-hidden rounded-[8px] border p-1.5 text-left transition-all duration-120',
-              index === activeIndex
-                ? 'border-[var(--color-accent)] ring-1 ring-[rgba(34,211,238,0.35)]'
-                : 'border-[var(--color-ink-700)] hover:border-[var(--color-ink-500)]',
+              dragOverIndex === index
+                ? 'border-[var(--color-accent)] ring-2 ring-[var(--color-accent)]/40'
+                : index === activeIndex
+                  ? 'border-[var(--color-accent)] ring-1 ring-[rgba(34,211,238,0.35)]'
+                  : 'border-[var(--color-ink-700)] hover:border-[var(--color-ink-500)]',
             )}
             style={{ background: backgroundCss(scene.background) }}
           >
@@ -62,10 +75,10 @@ export function SceneStrip() {
               {scene.name}
             </span>
           </button>
-          <span className="tabular absolute right-1.5 top-1.5 rounded-[3px] bg-black/60 px-1 text-[9.5px] text-white/85">
+          <span className="tabular pointer-events-none absolute right-1.5 top-1.5 rounded-[3px] bg-black/60 px-1 text-[9.5px] text-white/85">
             {scene.duration.toFixed(1)}s
           </span>
-          <div className="pointer-events-none absolute -top-1 left-0 flex gap-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100">
+          <div className="pointer-events-none absolute -top-1 left-0 flex gap-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
             <IconButton label={`Duplicate ${scene.name}`} size="sm" onClick={() => duplicateScene(index)}>
               <IconDuplicate size={12} />
             </IconButton>

@@ -2,6 +2,7 @@ import { uid } from './ids';
 import type {
   AudioLayer,
   BackgroundSpec,
+  BlendMode,
   BorderSpec,
   CalloutLayer,
   CameraSpec,
@@ -11,6 +12,8 @@ import type {
   FrameSpec,
   GlowSpec,
   ImageLayer,
+  LayerEffects,
+  MaskShape,
   MotionSpec,
   Project,
   Scene,
@@ -18,6 +21,7 @@ import type {
   ShapeLayer,
   Size,
   TextLayer,
+  TiltSpec,
   VideoLayer,
 } from './types';
 import { SCHEMA_VERSION } from './types';
@@ -73,6 +77,51 @@ export const defaultGlow = (): GlowSpec => ({
   opacity: 0.45,
   color: '#22D3EE',
 });
+
+export const defaultTilt = (): TiltSpec => ({ x: 0, y: 0 });
+
+export const defaultEffects = (): LayerEffects => ({
+  brightness: 1,
+  contrast: 1,
+  saturation: 1,
+  blur: 0,
+  vignette: 0,
+  look: 'clean',
+});
+
+export const TILT_PRESETS: { id: string; label: string; tilt: TiltSpec }[] = [
+  { id: 'flat', label: 'Flat', tilt: { x: 0, y: 0 } },
+  { id: 'heroLeft', label: 'Hero Left', tilt: { x: 6, y: -14 } },
+  { id: 'heroRight', label: 'Hero Right', tilt: { x: 6, y: 14 } },
+  { id: 'pitchBack', label: 'Pitch Back', tilt: { x: 16, y: 0 } },
+  { id: 'isometric', label: 'Isometric', tilt: { x: 14, y: -18 } },
+];
+
+export const COLOR_LOOKS: { id: string; label: string; effects: LayerEffects }[] = [
+  { id: 'clean', label: 'Clean', effects: { brightness: 1, contrast: 1, saturation: 1, blur: 0, vignette: 0, look: 'clean' } },
+  { id: 'vivid', label: 'Studio Vivid', effects: { brightness: 1.04, contrast: 1.12, saturation: 1.24, blur: 0, vignette: 0.14, look: 'vivid' } },
+  { id: 'warm', label: 'Warm Film', effects: { brightness: 1.03, contrast: 1.08, saturation: 1.15, blur: 0, vignette: 0.25, look: 'warm' } },
+  { id: 'tech', label: 'Crisp Tech', effects: { brightness: 1.02, contrast: 1.18, saturation: 0.92, blur: 0, vignette: 0.18, look: 'tech' } },
+  { id: 'pastel', label: 'Soft Pastel', effects: { brightness: 1.1, contrast: 0.92, saturation: 0.85, blur: 0, vignette: 0, look: 'pastel' } },
+  { id: 'noir', label: 'Noir B&W', effects: { brightness: 1.0, contrast: 1.28, saturation: 0, blur: 0, vignette: 0.38, look: 'noir' } },
+];
+
+export const MASK_OPTIONS: { id: MaskShape; label: string }[] = [
+  { id: 'none', label: 'None' },
+  { id: 'circle', label: 'Circle' },
+  { id: 'pill', label: 'Pill' },
+  { id: 'arch', label: 'Arch' },
+  { id: 'diamond', label: 'Diamond' },
+];
+
+export const BLEND_MODE_OPTIONS: { id: BlendMode; label: string }[] = [
+  { id: 'normal', label: 'Normal' },
+  { id: 'screen', label: 'Screen' },
+  { id: 'multiply', label: 'Multiply' },
+  { id: 'overlay', label: 'Overlay' },
+  { id: 'lighten', label: 'Lighten' },
+  { id: 'darken', label: 'Darken' },
+];
 
 export const defaultCamera = (): CameraSpec => ({
   mode: 'none',
@@ -186,6 +235,34 @@ export function createShapeLayer(shape: ShapeLayer['shape'] = 'rect'): ShapeLaye
 }
 
 export function createCalloutLayer(kind: CalloutLayer['callout'] = 'roundedRect'): CalloutLayer {
+  if (kind === 'clickRipple') {
+    return {
+      ...baseLayer('Click Ripple', 0, 1.0),
+      type: 'callout',
+      callout: 'clickRipple',
+      size: { width: 110, height: 110 },
+      color: ACCENT,
+      label: '',
+      dim: 0,
+      strokeWidth: 4,
+      pulse: true,
+      motion: { ...defaultMotion(), entrance: 'none', exit: 'fade', exitDuration: 0.2 },
+    };
+  }
+  if (kind === 'cursorClick') {
+    return {
+      ...baseLayer('Cursor Click', 0, 1.6),
+      type: 'callout',
+      callout: 'cursorClick',
+      size: { width: 130, height: 130 },
+      color: ACCENT,
+      label: '',
+      dim: 0,
+      strokeWidth: 4,
+      pulse: false,
+      motion: { ...defaultMotion(), entrance: 'fade', entranceDuration: 0.2, exit: 'fade', exitDuration: 0.3 },
+    };
+  }
   return {
     ...baseLayer('Callout', 0, 3),
     type: 'callout',

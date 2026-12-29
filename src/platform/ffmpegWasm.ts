@@ -9,6 +9,7 @@ import { uid } from '../core/ids';
 
 let instance: FFmpeg | null = null;
 let loadPromise: Promise<FFmpeg> | null = null;
+let transcodeQueue: Promise<void> = Promise.resolve();
 
 const MAX_BYTES = 180 * 1024 * 1024; // ~180 MB — wasm memory / UX ceiling
 
@@ -40,7 +41,22 @@ async function getFfmpeg(): Promise<FFmpeg> {
   }
 }
 
-export async function transcodeWithWasm(
+export function transcodeWithWasm(
+  blob: Blob,
+  inputName: string,
+  onProgress?: (ratio: number) => void,
+): Promise<Blob> {
+  const run = transcodeQueue
+    .catch(() => undefined)
+    .then(() => runTranscodeWithWasm(blob, inputName, onProgress));
+  transcodeQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+async function runTranscodeWithWasm(
   blob: Blob,
   inputName: string,
   onProgress?: (ratio: number) => void,

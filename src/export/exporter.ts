@@ -31,6 +31,7 @@ export interface ExportResult {
   filename: string;
   durationSeconds: number;
   frames: number;
+  warning?: string;
 }
 
 export class ExportError extends Error {
@@ -126,8 +127,31 @@ async function pickH264Codec(width: number, height: number, fps: number, bitrate
   return null;
 }
 
+/** Picks a WebM codec string supported at this resolution. */
+async function pickWebmCodec(width: number, height: number, fps: number, bitrate: number) {
+  const candidates = ['vp09.00.41.08', 'vp09.00.31.08', 'vp09.00.10.08', 'vp8'];
+  for (const codec of candidates) {
+    try {
+      const support = await VideoEncoder.isConfigSupported({
+        codec,
+        width,
+        height,
+        framerate: fps,
+        bitrate,
+      });
+      if (support.supported) return codec;
+    } catch {
+      /* try the next one */
+    }
+  }
+  return null;
+}
+
 export async function runExport(options: ExportJobOptions): Promise<ExportResult> {
   const { project, settings, pool, onProgress, signal } = options;
+
+  // Pause live playback so media elements never race exact export seeks.
+  pool.pause();
 
   const scenes =
     options.sceneIndex !== undefined ? [project.scenes[options.sceneIndex]] : project.scenes;
@@ -185,26 +209,56 @@ export async function runExport(options: ExportJobOptions): Promise<ExportResult
 
   const bitrate = Math.round(settings.bitrateMbps * QUALITY_BITRATE[settings.quality] * 1_000_000);
   const isMp4 = settings.format === 'mp4';
-  const codec = isMp4 ? await pickH264Codec(width, height, fps, bitrate) : 'vp09.00.10.08';
+  const codec = isMp4
+    ? await pickH264Codec(width, height, fps, bitrate)
+    : await pickWebmCodec(width, height, fps, bitrate);
 
-  if (isMp4 && !codec) {
+  if (!codec) {
     throw new ExportError(
-      'This system cannot encode H.264 at that resolution.',
-      'Try 1080p instead of 4K, or export WebM.',
+      isMp4
+        ? 'This system cannot encode H.264 at that resolution.'
+        : 'This system cannot encode WebM video at that resolution.',
+      isMp4
+        ? 'Try 1080p instead of 4K, or export WebM.'
+        : 'Try MP4 (H.264), a lower resolution, or export GIF.',
     );
   }
 
+  let warning: string | undefined;
   report({ phase: 'audio', message: 'Mixing audio…' });
   let audioBuffer: AudioBuffer | null = null;
   try {
     audioBuffer = await renderAudioMix(project, scenes, totalDuration);
   } catch (err) {
     console.warn('[MotionDeck] audio mixdown failed, exporting silent video', err);
+    warning = 'Audio mixdown failed — exported video without audio.';
   }
   if (signal?.aborted) throw new ExportError('Export cancelled.', 'Start the export again when you are ready.');
 
-  const hasAudio = audioBuffer !== null && typeof AudioEncoder === 'function';
+  let hasAudio = false;
+  if (audioBuffer !== null && typeof AudioEncoder === 'function') {
+    const audioCodec = isMp4 ? 'mp4a.40.2' : 'opus';
+    const channels = Math.min(2, audioBuffer.numberOfChannels);
+    try {
+      const support = await AudioEncoder.isConfigSupported({
+        codec: audioCodec,
+        sampleRate: audioBuffer.sampleRate,
+        numberOfChannels: channels,
+        bitrate: 192_000,
+      });
+      hasAudio = Boolean(support.supported);
+      if (!hasAudio) {
+        warning = 'Audio could not be encoded in this environment — exported video without audio.';
+      }
+    } catch {
+      hasAudio = false;
+      warning = 'Audio could not be encoded in this environment — exported video without audio.';
+    }
+  } else if (audioBuffer !== null) {
+    warning = 'Audio encoding is unavailable in this environment — exported video without audio.';
+  }
 
+  const webmMuxerCodec = codec.startsWith('vp8') ? ('V_VP8' as const) : ('V_VP9' as const);
   const target = isMp4 ? new Mp4Target() : new WebmTarget();
   const muxer = isMp4
     ? new Mp4Muxer({
@@ -217,7 +271,7 @@ export async function runExport(options: ExportJobOptions): Promise<ExportResult
       })
     : new WebmMuxer({
         target: target as WebmTarget,
-        video: { codec: 'V_VP9', width, height, frameRate: fps },
+        video: { codec: webmMuxerCodec, width, height, frameRate: fps },
         ...(hasAudio
           ? { audio: { codec: 'A_OPUS' as const, numberOfChannels: 2, sampleRate: EXPORT_SAMPLE_RATE } }
           : {}),
@@ -318,6 +372,7 @@ export async function runExport(options: ExportJobOptions): Promise<ExportResult
       filename: `${safeName(project.name)}.${isMp4 ? 'mp4' : 'webm'}`,
       durationSeconds: totalDuration,
       frames: frameIndex,
+      ...(warning ? { warning } : {}),
     };
   } finally {
     if (encoder.state !== 'closed') encoder.close();
@@ -352,35 +407,38 @@ async function encodeAudio(
     bitrate: 192_000,
   });
 
-  // 0.2s slices keep peak memory low on long exports.
-  const chunkFrames = Math.floor(buffer.sampleRate * 0.2);
-  for (let offset = 0; offset < buffer.length; offset += chunkFrames) {
-    if (signal?.aborted) break;
-    if (error) throw error;
+  try {
+    // 0.2s slices keep peak memory low on long exports.
+    const chunkFrames = Math.floor(buffer.sampleRate * 0.2);
+    for (let offset = 0; offset < buffer.length; offset += chunkFrames) {
+      if (signal?.aborted) break;
+      if (error) throw error;
 
-    const frames = Math.min(chunkFrames, buffer.length - offset);
-    const planar = new Float32Array(frames * channels);
-    for (let c = 0; c < channels; c++) {
-      planar.set(buffer.getChannelData(c).subarray(offset, offset + frames), c * frames);
+      const frames = Math.min(chunkFrames, buffer.length - offset);
+      const planar = new Float32Array(frames * channels);
+      for (let c = 0; c < channels; c++) {
+        planar.set(buffer.getChannelData(c).subarray(offset, offset + frames), c * frames);
+      }
+
+      const data = new AudioData({
+        format: 'f32-planar',
+        sampleRate: buffer.sampleRate,
+        numberOfFrames: frames,
+        numberOfChannels: channels,
+        timestamp: Math.round((offset / buffer.sampleRate) * 1_000_000),
+        data: planar,
+      });
+      encoder.encode(data);
+      data.close();
+
+      while (encoder.encodeQueueSize > 12) await yieldToUi();
     }
 
-    const data = new AudioData({
-      format: 'f32-planar',
-      sampleRate: buffer.sampleRate,
-      numberOfFrames: frames,
-      numberOfChannels: channels,
-      timestamp: Math.round((offset / buffer.sampleRate) * 1_000_000),
-      data: planar,
-    });
-    encoder.encode(data);
-    data.close();
-
-    while (encoder.encodeQueueSize > 12) await yieldToUi();
+    await encoder.flush();
+    if (error) throw error;
+  } finally {
+    if (encoder.state !== 'closed') encoder.close();
   }
-
-  await encoder.flush();
-  encoder.close();
-  if (error) throw error;
 }
 
 /* ---------------------------------------------------------------- gif */

@@ -22,9 +22,16 @@ export interface ShortcutHandlers {
 export function useShortcuts({ onExport, onRecord }: ShortcutHandlers) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target)) return;
-      const store = useEditor.getState();
       const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === 'k') {
+        if (document.querySelector('[role="dialog"]')) return;
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('motiondeck:open-palette'));
+        return;
+      }
+      if (isTypingTarget(e.target)) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      const store = useEditor.getState();
 
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -117,14 +124,30 @@ export function useShortcuts({ onExport, onRecord }: ShortcutHandlers) {
           store.splitLayerAtPlayhead();
           break;
         case 'Delete':
-        case 'Backspace':
-          if (store.selectedLayerIds.length > 0) {
+        case 'Backspace': {
+          const unlocked = store.selectedLayerIds.filter((id) => {
+            const layer = store.findLayer(id);
+            return layer && !layer.locked;
+          });
+          if (unlocked.length > 0) {
             e.preventDefault();
-            store.removeLayers(store.selectedLayerIds);
+            store.removeLayers(unlocked);
           }
           break;
+        }
         case 'Escape':
           store.selectLayers([]);
+          window.dispatchEvent(new CustomEvent('motiondeck:select-tool'));
+          break;
+        case '0':
+          if (!mod) {
+            e.preventDefault();
+            store.setCanvasFit(true);
+          }
+          break;
+        case 'F9':
+          e.preventDefault();
+          store.easyEaseSelected();
           break;
         case '?':
         case 'F1':

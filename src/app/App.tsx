@@ -12,16 +12,18 @@ import { EditorShell } from '../editor/EditorShell';
 import { HomeScreen } from './HomeScreen';
 import { WelcomeScreen } from './WelcomeScreen';
 import { QuickStart } from './QuickStart';
+import { BeginnerGuideDialog } from '../editor/BeginnerGuide';
 import { Button, Dialog, Spinner } from '../ui/primitives';
 import { buildSampleProject } from '../library/sampleProject';
 import {
   clearRecovery,
+  collectReferencedMediaKeys,
   listProjects,
   readRecovery,
   saveProject,
 } from '../platform/projectStore';
 import { detectCapabilities } from '../platform/env';
-import { persistenceWarning, requestPersistence } from '../platform/mediaVault';
+import { isPersistent, persistenceWarning, pruneMedia, requestPersistence } from '../platform/mediaVault';
 import { createProject } from '../core/defaults';
 
 type Route = 'loading' | 'welcome' | 'home' | 'editor';
@@ -29,6 +31,7 @@ type Route = 'loading' | 'welcome' | 'home' | 'editor';
 export function App() {
   const [route, setRoute] = useState<Route>('loading');
   const [quickOpen, setQuickOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [sampleLoading, setSampleLoading] = useState(false);
   const [recovery, setRecovery] = useState<Project | null>(null);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
@@ -59,6 +62,12 @@ export function App() {
       }
 
       setRoute(existing.length === 0 ? 'welcome' : 'home');
+
+      if (isPersistent()) {
+        void collectReferencedMediaKeys()
+          .then((keys) => pruneMedia(keys))
+          .catch(() => undefined);
+      }
     })();
   }, []);
 
@@ -112,6 +121,7 @@ export function App() {
             openProject(createProject('Untitled Project'));
           }}
           onOpenSample={() => void openSample()}
+          onOpenGuide={() => setGuideOpen(true)}
         />
       )}
 
@@ -123,14 +133,37 @@ export function App() {
             setSidebarSection('templates');
             openProject(createProject('Untitled Project'));
           }}
+          onOpenGuide={() => setGuideOpen(true)}
         />
       )}
 
       {route === 'editor' && (
         <EditorShell
           onExit={() => {
-            void useEditor.getState().save();
-            setRoute('home');
+            void (async () => {
+              let thumbnail: string | undefined;
+              try {
+                const src = document.querySelector<HTMLCanvasElement>(
+                  'canvas[data-motiondeck-stage="true"]',
+                );
+                if (src && src.width > 0 && src.height > 0) {
+                  const thumbW = 320;
+                  const thumbH = Math.max(1, Math.round((src.height / src.width) * thumbW));
+                  const out = document.createElement('canvas');
+                  out.width = thumbW;
+                  out.height = thumbH;
+                  const ctx = out.getContext('2d');
+                  if (ctx) {
+                    ctx.drawImage(src, 0, 0, thumbW, thumbH);
+                    thumbnail = out.toDataURL('image/jpeg', 0.72);
+                  }
+                }
+              } catch {
+                thumbnail = undefined;
+              }
+              await useEditor.getState().save(thumbnail);
+              setRoute('home');
+            })();
           }}
         />
       )}
@@ -141,6 +174,17 @@ export function App() {
         onCreate={(project, next) => {
           setQuickOpen(false);
           openProject(project, next === 'editor' ? undefined : next);
+        }}
+      />
+
+      <BeginnerGuideDialog
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onRecord={() => openProject(createProject('Untitled Project'), 'record')}
+        onImport={() => openProject(createProject('Untitled Project'), 'import')}
+        onTemplates={() => {
+          setSidebarSection('templates');
+          openProject(createProject('Untitled Project'));
         }}
       />
 

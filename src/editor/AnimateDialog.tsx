@@ -22,6 +22,7 @@ import {
 } from '../library/motionPresets';
 import { useEditor } from '../state/editorStore';
 import { Button, Dialog, Segmented } from '../ui/primitives';
+import { IconStar } from '../ui/icons';
 
 interface Props {
   open: boolean;
@@ -102,42 +103,50 @@ export function AnimateDialog({ open, layer, onClose }: Props) {
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {presets.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.setData('application/x-motiondeck-preset', preset.id);
-                e.dataTransfer.effectAllowed = 'copy';
-              }}
-              onMouseEnter={() => setHoverId(preset.id)}
-              onMouseLeave={() => setHoverId(null)}
-              onClick={() => apply(preset)}
-              className="group overflow-hidden rounded-[12px] border border-white/10 bg-white/[0.03] text-left transition-all hover:border-[rgba(34,211,238,0.45)] hover:bg-white/[0.05]"
-            >
-              <div className="relative flex h-[72px] items-center justify-center bg-[radial-gradient(circle_at_50%_40%,rgba(34,211,238,0.12),transparent_65%),#0e1116]">
-                <PreviewPip kind={preset.preview} active={hoverId === preset.id} />
+          {presets.map((preset) => {
+            const isFav = favorites.includes(preset.id);
+            return (
+              <div
+                key={preset.id}
+                className="group relative overflow-hidden rounded-[12px] border border-white/10 bg-white/[0.03] transition-all hover:border-[rgba(34,211,238,0.45)] hover:bg-white/[0.05] focus-within:border-[rgba(34,211,238,0.5)]"
+              >
                 <button
                   type="button"
-                  aria-label={favorites.includes(preset.id) ? 'Unfavorite' : 'Favorite'}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setFavorites(toggleFavoriteMotion(preset.id));
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData('application/x-motiondeck-preset', preset.id);
+                    e.dataTransfer.effectAllowed = 'copy';
                   }}
-                  className="absolute right-1.5 top-1.5 rounded-[5px] px-1.5 text-[12px] text-[var(--color-ink-400)] hover:text-[var(--color-warn)]"
+                  onMouseEnter={() => setHoverId(preset.id)}
+                  onMouseLeave={() => setHoverId(null)}
+                  onClick={() => apply(preset)}
+                  className="block w-full text-left focus:outline-none"
                 >
-                  {favorites.includes(preset.id) ? '★' : '☆'}
+                  <div className="relative flex h-[72px] items-center justify-center bg-[radial-gradient(circle_at_50%_40%,rgba(34,211,238,0.12),transparent_65%),#0e1116]">
+                    <PreviewPip kind={preset.preview} active={hoverId === preset.id} />
+                  </div>
+                  <div className="px-2.5 py-2">
+                    <p className="text-[12.5px] font-semibold text-[var(--color-ink-50)]">{preset.label}</p>
+                    <p className="mt-0.5 line-clamp-2 text-[10.5px] leading-relaxed text-[var(--color-ink-400)]">
+                      {preset.description}
+                    </p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  aria-label={isFav ? `Remove ${preset.label} from favorites` : `Favorite ${preset.label}`}
+                  aria-pressed={isFav}
+                  onClick={() => setFavorites(toggleFavoriteMotion(preset.id))}
+                  className={clsx(
+                    'absolute right-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-[6px] transition-colors hover:bg-black/50',
+                    isFav ? 'text-[var(--color-warn)]' : 'text-[var(--color-ink-400)] hover:text-[var(--color-warn)]',
+                  )}
+                >
+                  <IconStar size={13} filled={isFav} />
                 </button>
               </div>
-              <div className="px-2.5 py-2">
-                <p className="text-[12.5px] font-semibold text-[var(--color-ink-50)]">{preset.label}</p>
-                <p className="mt-0.5 line-clamp-2 text-[10.5px] leading-relaxed text-[var(--color-ink-400)]">
-                  {preset.description}
-                </p>
-              </div>
-            </button>
-          ))}
+            );
+          })}
           {presets.length === 0 && (
             <p className="col-span-full py-6 text-center text-[12.5px] text-[var(--color-ink-400)]">
               Nothing here yet — apply a few presets to fill Recent and Favorites.

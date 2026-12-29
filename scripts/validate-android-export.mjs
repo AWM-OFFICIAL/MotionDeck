@@ -50,20 +50,28 @@ async function waitForServer(url, attempts = 60) {
 }
 
 async function ensurePuppeteer() {
-  const require = createRequire(join(ROOT, 'scripts', 'validate-android-export.mjs'));
+  const fromRoot = () => createRequire(join(ROOT, 'package.json'));
   try {
-    return require('puppeteer-core');
+    return fromRoot()('puppeteer-core');
   } catch {
     console.log('Installing puppeteer-core…');
     await new Promise((resolve, reject) => {
-      const child = spawn('npm', ['install', '--no-save', 'puppeteer-core@24'], {
-        cwd: ROOT,
-        stdio: 'inherit',
-        shell: true,
-      });
+      const child = spawn(
+        process.platform === 'win32' ? 'npm.cmd' : 'npm',
+        ['install', '--no-save', 'puppeteer-core@24'],
+        { cwd: ROOT, stdio: 'inherit', shell: false },
+      );
       child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('npm install failed'))));
     });
-    return createRequire(join(ROOT, 'scripts', 'validate-android-export.mjs'))('puppeteer-core');
+    const req = fromRoot();
+    for (const key of Object.keys(req.cache ?? {})) {
+      if (key.includes('puppeteer-core')) delete req.cache[key];
+    }
+    const resolved = join(ROOT, 'node_modules', 'puppeteer-core');
+    if (!existsSync(resolved)) {
+      throw new Error(`puppeteer-core missing after install at ${resolved}`);
+    }
+    return fromRoot()('puppeteer-core');
   }
 }
 

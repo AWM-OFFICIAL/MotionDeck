@@ -47,10 +47,10 @@ function collectSources(project: Project, scenes: Scene[]): AudioSourceSpec[] {
       } else if (layer.type === 'video') {
         if (layer.muted || layer.hidden || layer.volume <= 0) continue;
         const asset = project.assets.find((a) => a.id === layer.assetId);
-        // Only recordings that actually captured audio contribute a track.
+        // Imported videos may carry audio even though recorder flags are false.
         if (!asset) continue;
         const rec = asset.recording;
-        if (rec && !rec.hasSystemAudio && !rec.hasMicrophone) continue;
+        if (rec && rec.source !== 'import' && !rec.hasSystemAudio && !rec.hasMicrophone) continue;
         specs.push({
           storageKey: asset.storageKey,
           timelineStart: offset + layer.start,
@@ -129,17 +129,23 @@ export async function renderAudioMix(
     const end = Math.min(totalDuration, start + spec.duration);
     if (end <= start) return;
 
-    gain.gain.setValueAtTime(spec.fadeIn > 0 ? 0 : spec.volume, start);
-    if (spec.fadeIn > 0) {
-      gain.gain.linearRampToValueAtTime(spec.volume, Math.min(end, start + spec.fadeIn));
+    const span = end - start;
+    const totalFade = spec.fadeIn + spec.fadeOut;
+    const fadeIn = totalFade > span ? spec.fadeIn * (span / totalFade) : spec.fadeIn;
+    const fadeOut = totalFade > span ? spec.fadeOut * (span / totalFade) : spec.fadeOut;
+
+    gain.gain.setValueAtTime(fadeIn > 0 ? 0 : spec.volume, start);
+    if (fadeIn > 0) {
+      gain.gain.linearRampToValueAtTime(spec.volume, Math.min(end, start + fadeIn));
     }
-    if (spec.fadeOut > 0) {
-      gain.gain.setValueAtTime(spec.volume, Math.max(start, end - spec.fadeOut));
+    if (fadeOut > 0) {
+      gain.gain.setValueAtTime(spec.volume, Math.max(start, end - fadeOut));
       gain.gain.linearRampToValueAtTime(0, end);
     }
 
     source.connect(gain).connect(offline.destination);
-    source.start(start, Math.max(0, spec.sourceStart), end - start);
+    source.start(start, Math.max(0, spec.sourceStart));
+    source.stop(end);
   });
 
   return offline.startRendering();

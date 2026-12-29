@@ -20,6 +20,7 @@ export const APP_SCREEN_ASPECTS = {
   androidPortrait: 9 / 16,
   androidCompact: 9 / 19.5,
   socialVertical: 9 / 16,
+  websiteWide: 16 / 9,
 } as const;
 
 export const CORNER_PRESET_RADIUS: Record<AppScreenCornerPreset, number> = {
@@ -118,6 +119,8 @@ export function cropPresetRect(mode: AppScreenCropMode, detected?: Rect | null):
       return centeredAspectCrop(APP_SCREEN_ASPECTS.androidPortrait);
     case 'androidCompact':
       return centeredAspectCrop(APP_SCREEN_ASPECTS.androidCompact, 0.7);
+    case 'websiteWide':
+      return centeredAspectCrop(APP_SCREEN_ASPECTS.websiteWide, 0.86);
     case 'detected':
       return detected ? normalizeCrop(detected) : centeredAspectCrop(APP_SCREEN_ASPECTS.androidPortrait);
     case 'custom':
@@ -358,24 +361,41 @@ export async function detectAppScreenFromVideo(
 ): Promise<DetectedAppScreen | null> {
   const url = typeof src === 'string' ? src : URL.createObjectURL(src);
   const revoke = typeof src !== 'string';
+  const video = document.createElement('video');
   try {
-    const video = document.createElement('video');
     video.muted = true;
     video.playsInline = true;
     video.preload = 'auto';
     video.src = url;
     await new Promise<void>((resolve, reject) => {
-      video.onloadeddata = () => resolve();
-      video.onerror = () => reject(new Error('Could not decode video for crop detection.'));
+      const timer = setTimeout(() => {
+        video.onloadeddata = null;
+        video.onerror = null;
+        reject(new Error('Timed out decoding video for crop detection.'));
+      }, 15000);
+      video.onloadeddata = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      video.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error('Could not decode video for crop detection.'));
+      };
     });
     const duration = Number.isFinite(video.duration) ? video.duration : 1;
     const t = clamp(atSeconds, 0, Math.max(0, duration - 0.05));
-    video.currentTime = t;
-    await new Promise<void>((resolve) => {
-      video.onseeked = () => resolve();
-      // Some WebM files fire loadeddata already at the target frame.
-      if (Math.abs(video.currentTime - t) < 0.05) resolve();
-    });
+    if (Math.abs(video.currentTime - t) >= 0.01) {
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          video.removeEventListener('seeked', done);
+          resolve();
+        };
+        const timer = setTimeout(done, 3000);
+        video.addEventListener('seeked', done);
+        video.currentTime = t;
+      });
+    }
 
     const vw = video.videoWidth || 0;
     const vh = video.videoHeight || 0;
@@ -393,6 +413,8 @@ export async function detectAppScreenFromVideo(
     ctx.drawImage(video, 0, 0, cw, ch);
     return detectAppScreenFromImageData(ctx.getImageData(0, 0, cw, ch));
   } finally {
+    video.src = '';
+    video.load();
     if (revoke) URL.revokeObjectURL(url);
   }
 }

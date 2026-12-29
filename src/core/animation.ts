@@ -20,6 +20,8 @@ export interface ResolvedTransform {
   cornerRadiusDelta: number;
   /** 0–1 reveal amount, driven by typewriter / word-reveal text animations. */
   reveal: number;
+  tiltX: number;
+  tiltY: number;
 }
 
 const IDENTITY: ResolvedTransform = {
@@ -31,6 +33,8 @@ const IDENTITY: ResolvedTransform = {
   blur: 0,
   cornerRadiusDelta: 0,
   reveal: 1,
+  tiltX: 0,
+  tiltY: 0,
 };
 
 /* --------------------------------------------------------------- keyframes */
@@ -97,6 +101,8 @@ function entranceOffsets(preset: EntrancePreset, p: number, span: number): Offse
       return { ...NO_OFFSET, y: inv * span * 0.45, opacity: fade, scale: lerp(0.96, 1, p) };
     case 'reveal':
       return { ...NO_OFFSET, scale: lerp(0.92, 1, p), opacity: fade, blur: inv * 8 };
+    case 'tiltIn':
+      return { ...NO_OFFSET, y: inv * span * 0.25, scale: lerp(0.9, 1, p), opacity: fade };
     default:
       return NO_OFFSET;
   }
@@ -211,18 +217,28 @@ export function resolveLayerTransform(
     out.x += o.x;
     out.y += o.y;
     out.scale *= o.scale;
+    out.opacity *= o.opacity;
     out.blur += o.blur;
+    if (motion.idle === 'tiltFloat') {
+      out.tiltX += Math.cos(localTime * 0.9) * 5 * motion.intensity;
+      out.tiltY += Math.sin(localTime * 0.7) * 9 * motion.intensity;
+    }
   }
 
   // Entrance
   const inDur = Math.max(0.01, motion.entranceDuration * feel.durationScale);
   if (motion.entrance !== 'none' && localTime < inDur) {
-    const o = entranceOffsets(motion.entrance, curve(clamp(localTime / inDur, 0, 1)), span);
+    const p = curve(clamp(localTime / inDur, 0, 1));
+    const o = entranceOffsets(motion.entrance, p, span);
     out.x += o.x;
     out.y += o.y;
     out.scale *= o.scale;
     out.opacity *= o.opacity;
     out.blur += o.blur;
+    if (motion.entrance === 'tiltIn') {
+      out.tiltX += (1 - p) * 18;
+      out.tiltY += (1 - p) * -16;
+    }
   }
 
   // Exit
@@ -274,6 +290,8 @@ export function resolveLayerTransform(
     out.cornerRadiusDelta = kc - baseRadius;
   }
 
+  out.tiltX += layer.tilt?.x ?? 0;
+  out.tiltY += layer.tilt?.y ?? 0;
   out.opacity = clamp(out.opacity, 0, 1);
 
   return out;
