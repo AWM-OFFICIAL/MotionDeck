@@ -319,6 +319,10 @@ export interface BaseLayer {
   duration: number;
   locked: boolean;
   hidden: boolean;
+  /** When true on any visual/audio layer, only soloed layers render or play. */
+  solo?: boolean;
+  /** Optional hex color tint for timeline lane organization. */
+  labelColor?: string;
   /** Shared id when layers are grouped for transform / animate-together. */
   groupId?: string;
   /**
@@ -527,6 +531,17 @@ export interface AudioLayer extends BaseLayer {
   fadeOut: number;
 }
 
+/** Render-invisible transform controller used to rig parented child layers. */
+export interface NullLayer extends BaseLayer {
+  type: 'null';
+  size: Size;
+}
+
+/** Applies effects, blend mode, and mask to every layer composited below it. */
+export interface AdjustmentLayer extends BaseLayer {
+  type: 'adjustment';
+}
+
 export type Layer =
   | VideoLayer
   | ImageLayer
@@ -534,7 +549,9 @@ export type Layer =
   | ShapeLayer
   | CalloutLayer
   | FrameLayer
-  | AudioLayer;
+  | AudioLayer
+  | NullLayer
+  | AdjustmentLayer;
 
 export type LayerType = Layer['type'];
 
@@ -549,6 +566,10 @@ export interface Scene {
   background: BackgroundSpec;
   layers: Layer[];
   transitionIn: { kind: TransitionKind; duration: number };
+  /** Optional playback loop start in seconds (Work Area start, shortcut B). */
+  workAreaStart?: number;
+  /** Optional playback loop end in seconds (Work Area end, shortcut N). */
+  workAreaEnd?: number;
 }
 
 /* ------------------------------------------------------------------- project */

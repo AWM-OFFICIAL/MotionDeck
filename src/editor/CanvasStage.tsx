@@ -830,9 +830,11 @@ export function approximateBounds(
     }
     case 'shape':
     case 'callout':
-      return { w: layer.size.width * layer.scale, h: layer.size.height * layer.scale };
     case 'frame':
+    case 'null':
       return { w: layer.size.width * layer.scale, h: layer.size.height * layer.scale };
+    case 'adjustment':
+      return { w: canvas.width * 0.9, h: canvas.height * 0.9 };
     default:
       return { w: 100, h: 100 };
   }

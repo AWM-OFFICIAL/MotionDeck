@@ -15,10 +15,12 @@ import { getWaveformPeaks } from '../platform/waveform';
 import { IconButton, Tooltip } from '../ui/primitives';
 import {
   IconAudio,
+  IconBackground,
   IconCallout,
   IconCamera,
   IconEye,
   IconEyeOff,
+  IconKeyframe,
   IconLock,
   IconMedia,
   IconShape,
@@ -29,7 +31,7 @@ import {
 } from '../ui/icons';
 
 const LANE_HEIGHT = 34;
-const HEADER_WIDTH = 168;
+const HEADER_WIDTH = 196;
 const RULER_HEIGHT = 26;
 
 const LAYER_ICON: Record<Layer['type'], typeof IconMedia> = {
@@ -40,6 +42,8 @@ const LAYER_ICON: Record<Layer['type'], typeof IconMedia> = {
   callout: IconCallout,
   frame: IconMedia,
   audio: IconAudio,
+  null: IconKeyframe,
+  adjustment: IconBackground,
 };
 
 const LAYER_TINT: Record<Layer['type'], string> = {
@@ -50,6 +54,8 @@ const LAYER_TINT: Record<Layer['type'], string> = {
   callout: 'bg-[#5a4320] border-[#87642f] hover:bg-[#6a5026]',
   frame: 'bg-[#2f3540] border-[#4b5563] hover:bg-[#3a4250]',
   audio: 'bg-[#4a2f45] border-[#6f4667] hover:bg-[#583753]',
+  null: 'bg-[#593c14] border-[#b4741a] hover:bg-[#6e4b1a]',
+  adjustment: 'bg-[#3b295e] border-[#7c56c7] hover:bg-[#493373]',
 };
 
 type DragKind = 'move' | 'trimStart' | 'trimEnd';
@@ -84,7 +90,15 @@ export function Timeline() {
   const setAutoKey = useEditor((s) => s.setAutoKey);
   const easyEaseSelected = useEditor((s) => s.easyEaseSelected);
   const staggerSelectedLayers = useEditor((s) => s.staggerSelectedLayers);
+  const setWorkArea = useEditor((s) => s.setWorkArea);
+  const clearWorkArea = useEditor((s) => s.clearWorkArea);
+  const toggleLayerSolo = useEditor((s) => s.toggleLayerSolo);
+  const cycleLayerLabelColor = useEditor((s) => s.cycleLayerLabelColor);
+  const jumpToKeyframe = useEditor((s) => s.jumpToKeyframe);
   const mode = useEditor((s) => s.mode);
+  const hasWorkArea = scene.workAreaStart !== undefined || scene.workAreaEnd !== undefined;
+  const workStart = scene.workAreaStart ?? 0;
+  const workEnd = scene.workAreaEnd ?? scene.duration;
 
   const hasSelectedKeyframes = useMemo(
     () =>
@@ -292,6 +306,57 @@ export function Timeline() {
           </Tooltip>
         )}
 
+        <div className="mx-1.5 h-4 w-px bg-[var(--color-ink-700)]" />
+
+        <Tooltip content="Jump to previous keyframe (J)">
+          <button
+            type="button"
+            onClick={() => jumpToKeyframe('prev')}
+            className="h-6 rounded-[6px] border border-[var(--color-ink-700)] px-1.5 text-[10.5px] font-medium text-[var(--color-ink-300)] transition-colors hover:border-[var(--color-ink-500)] hover:text-white"
+          >
+            Prev KF
+          </button>
+        </Tooltip>
+        <Tooltip content="Jump to next keyframe (K)">
+          <button
+            type="button"
+            onClick={() => jumpToKeyframe('next')}
+            className="h-6 rounded-[6px] border border-[var(--color-ink-700)] px-1.5 text-[10.5px] font-medium text-[var(--color-ink-300)] transition-colors hover:border-[var(--color-ink-500)] hover:text-white"
+          >
+            Next KF
+          </button>
+        </Tooltip>
+
+        <Tooltip content="Set Work Area start at playhead (B)">
+          <button
+            type="button"
+            onClick={() => setWorkArea(playhead, undefined)}
+            className="h-6 rounded-[6px] border border-[var(--color-ink-700)] px-1.5 text-[10.5px] font-medium text-[var(--color-ink-300)] transition-colors hover:border-[var(--color-ink-500)] hover:text-white"
+          >
+            B
+          </button>
+        </Tooltip>
+        <Tooltip content="Set Work Area end at playhead (N)">
+          <button
+            type="button"
+            onClick={() => setWorkArea(undefined, playhead)}
+            className="h-6 rounded-[6px] border border-[var(--color-ink-700)] px-1.5 text-[10.5px] font-medium text-[var(--color-ink-300)] transition-colors hover:border-[var(--color-ink-500)] hover:text-white"
+          >
+            N
+          </button>
+        </Tooltip>
+        {hasWorkArea && (
+          <Tooltip content="Clear Work Area loop range">
+            <button
+              type="button"
+              onClick={clearWorkArea}
+              className="h-6 rounded-[6px] border border-[rgba(34,211,238,0.35)] bg-[rgba(34,211,238,0.08)] px-1.5 text-[10.5px] font-medium text-[var(--color-accent)] transition-colors hover:bg-[rgba(34,211,238,0.16)]"
+            >
+              Reset
+            </button>
+          </Tooltip>
+        )}
+
         <div className="flex-1" />
 
         <span className="text-[11px] text-[var(--color-ink-500)]">Zoom</span>
@@ -336,10 +401,39 @@ export function Timeline() {
                   )}
                   style={{ height: LANE_HEIGHT }}
                 >
+                  <button
+                    type="button"
+                    title="Cycle label color"
+                    aria-label={`Cycle label color for ${layer.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      cycleLayerLabelColor(layer.id);
+                    }}
+                    className="h-3 w-1.5 shrink-0 rounded-full transition-transform hover:scale-x-125"
+                    style={{ background: layer.labelColor ?? '#4b5563' }}
+                  />
                   <Icon size={13} className="shrink-0 text-[var(--color-ink-400)]" />
                   <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--color-ink-200)]">
                     {layer.name}
                   </span>
+                  <button
+                    type="button"
+                    aria-label={layer.solo ? `Unsolo ${layer.name}` : `Solo ${layer.name}`}
+                    aria-pressed={Boolean(layer.solo)}
+                    title={layer.solo ? 'Solo on' : 'Solo layer'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleLayerSolo(layer.id);
+                    }}
+                    className={clsx(
+                      'flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] text-[9.5px] font-bold transition-opacity',
+                      layer.solo
+                        ? 'bg-[var(--color-warn)] text-[#1a1305] opacity-100'
+                        : 'text-[var(--color-ink-400)] opacity-0 hover:bg-white/10 hover:text-white group-hover:opacity-100 focus-visible:opacity-100',
+                    )}
+                  >
+                    S
+                  </button>
                   <button
                     type="button"
                     aria-label={layer.hidden ? `Show ${layer.name}` : `Hide ${layer.name}`}
@@ -393,10 +487,21 @@ export function Timeline() {
             <div
               className="hairline-b sticky top-0 z-20 cursor-ew-resize bg-[var(--color-ink-850)]"
               style={{ height: RULER_HEIGHT }}
+              title="Click to scrub, double-click to reset Work Area"
+              onDoubleClick={() => hasWorkArea && clearWorkArea()}
               onPointerDown={startScrub}
               onPointerMove={(e) => scrubbing.current && setPlayhead(timeFromClientX(e.clientX))}
               onPointerUp={() => (scrubbing.current = false)}
             >
+              {hasWorkArea && (
+                <div
+                  className="pointer-events-none absolute bottom-0 top-0 border-x-2 border-[var(--color-accent)] bg-[rgba(34,211,238,0.14)]"
+                  style={{
+                    left: workStart * pxPerSecond,
+                    width: Math.max(4, (workEnd - workStart) * pxPerSecond),
+                  }}
+                />
+              )}
               {ticks.map((t) => (
                 <div key={t} className="absolute top-0 h-full" style={{ left: t * pxPerSecond }}>
                   <div className="h-2 w-px bg-[var(--color-ink-600)]" />
@@ -558,7 +663,11 @@ function Clip({
         layer.hidden && 'opacity-40',
         selected && 'ring-1 ring-[var(--color-accent)] ring-offset-0',
       )}
-      style={{ left, width }}
+      style={{
+        left,
+        width,
+        ...(layer.labelColor ? { borderColor: layer.labelColor } : {}),
+      }}
     >
       {peaks && peaks.some((v) => v > 0) && (
         <WaveformSvg peaks={peaks} className="pointer-events-none absolute inset-0 opacity-55" />

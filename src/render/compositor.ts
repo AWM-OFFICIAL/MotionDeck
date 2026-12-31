@@ -11,12 +11,12 @@ import { isLayerActive, resolveLayerTransform } from '../core/animation';
 import { evaluateCamera, sampleCursor, smoothCursorPath } from '../core/camera';
 import { containRect, mediaSize } from '../core/mediaLayout';
 import {
-  findNestHost,
   frameScreenLocal,
-  nestedAppScreenWorld,
   nestedVideoIds,
 } from '../core/frameNest';
+import { resolveWorldParentTransform } from '../core/hierarchy';
 import type {
+  AdjustmentLayer,
   BlendMode,
   BorderSpec,
   CalloutLayer,
@@ -28,6 +28,7 @@ import type {
   LayerEffects,
   MaskShape,
   MediaAsset,
+  NullLayer,
   Project,
   Scene,
   ShapeLayer,
@@ -174,6 +175,18 @@ function getDimCanvas(width: number, height: number): { canvas: HTMLCanvasElemen
   return { canvas: dimCanvas, ctx };
 }
 
+let adjCanvas: HTMLCanvasElement | null = null;
+function getAdjustmentCanvas(width: number, height: number): { canvas: HTMLCanvasElement; ctx: Ctx } | null {
+  if (!adjCanvas) adjCanvas = document.createElement('canvas');
+  if (adjCanvas.width !== width || adjCanvas.height !== height) {
+    adjCanvas.width = width;
+    adjCanvas.height = height;
+  }
+  const ctx = adjCanvas.getContext('2d');
+  if (!ctx) return null;
+  return { canvas: adjCanvas, ctx };
+}
+
 /* --------------------------------------------------------------- scene draw */
 
 export function renderScene(
@@ -230,8 +243,11 @@ export function renderScene(
     ctx.translate(-canvas.width / 2, -canvas.height / 2);
   }
 
-  // Audio layers have no visual representation.
-  const visible = scene.layers.filter((l) => l.type !== 'audio' && isLayerActive(l, sceneTime));
+  // Audio layers have no visual representation. When any visual layer is soloed, draw only soloed layers.
+  const hasSolo = scene.layers.some((l) => l.type !== 'audio' && l.solo);
+  const visible = scene.layers.filter(
+    (l) => l.type !== 'audio' && isLayerActive(l, sceneTime) && (!hasSolo || Boolean(l.solo)),
+  );
   const nested = nestedVideoIds(scene, sceneTime);
 
   for (const layer of visible) {
@@ -257,44 +273,26 @@ function drawLayer(
 ): void {
   const canvas = project.canvas;
 
-  // Overlays attached to a nested app screen must follow the nest world transform.
-  let parentX = 0;
-  let parentY = 0;
-  let parentScale = 1;
-  let parentRot = 0;
-  if (layer.attachToLayerId) {
-    const parent = scene.layers.find((l) => l.id === layer.attachToLayerId);
-    if (parent?.type === 'video') {
-      const host = findNestHost(scene, parent.id);
-      if (host) {
-        const nest = nestedAppScreenWorld(host, parent, sceneTime, canvas);
-        parentX = nest.x;
-        parentY = nest.y;
-        parentScale = nest.scale;
-        parentRot = nest.rotation;
-      } else {
-        const parentLocal = Math.max(0, sceneTime - parent.start);
-        const pt = resolveLayerTransform(parent, parentLocal, {
-          canvasWidth: canvas.width,
-          canvasHeight: canvas.height,
-        });
-        parentX = pt.x;
-        parentY = pt.y;
-        parentScale = pt.scale;
-        parentRot = pt.rotation;
-      }
-    } else if (parent && parent.type !== 'audio') {
-      const parentLocal = Math.max(0, sceneTime - parent.start);
-      const pt = resolveLayerTransform(parent, parentLocal, {
-        canvasWidth: canvas.width,
-        canvasHeight: canvas.height,
-      });
-      parentX = pt.x;
-      parentY = pt.y;
-      parentScale = pt.scale;
-      parentRot = pt.rotation;
-    }
+  // Adjustment layers snapshot the composited frame below and re-apply filters, blend, and mask.
+  if (layer.type === 'adjustment') {
+    const localTransform = resolveLayerTransform(
+      options.reducedMotion ? { ...layer, motion: { ...layer.motion, idle: 'none' } } : layer,
+      localTime,
+      { canvasWidth: canvas.width, canvasHeight: canvas.height },
+    );
+    drawAdjustmentLayer(ctx, layer, localTransform.opacity, localTransform.blur, canvas);
+    return;
   }
+
+  // Null layers never render in export; in preview they draw a dashed rig controller.
+  if (layer.type === 'null' && !options.overlays) return;
+
+  // Walk the full attachToLayerId chain (supports multi-level Null / Frame / App Screen parenting).
+  const parentWorld = resolveWorldParentTransform(layer, scene, sceneTime, canvas);
+  const parentX = parentWorld.x;
+  const parentY = parentWorld.y;
+  const parentScale = parentWorld.scale;
+  const parentRot = parentWorld.rotation;
 
   const paintOnce = (opacityMul: number, xOff: number, yOff: number, scaleMul: number, rotOff: number) => {
     const t = resolveLayerTransform(
@@ -398,6 +396,11 @@ function drawLayer(
       case 'frame':
         drawFrameLayer(ctx, layer, localTime, project, scene, provider, options, sceneTime);
         break;
+      case 'null':
+        if (options.overlays) {
+          drawNullOverlay(ctx, layer, options.overlays.selectedLayerId === layer.id);
+        }
+        break;
       default:
         break;
     }
@@ -406,8 +409,8 @@ function drawLayer(
     ctx.restore();
   };
 
-  // Optical motion blur along the transform path (skip text to keep it readable).
-  if (!options.reducedMotion && shouldMotionBlur(layer) && layer.type !== 'frame') {
+  // Optical motion blur along the transform path (skip text and Null guides).
+  if (!options.reducedMotion && shouldMotionBlur(layer) && layer.type !== 'frame' && layer.type !== 'null') {
     const level = layer.motionBlur!;
     const cfg = motionBlurConfig(level)!;
     const samples = motionPathSamples(layer, localTime, canvas, level);
@@ -1202,5 +1205,79 @@ function drawCalloutLayer(ctx: Ctx, layer: CalloutLayer, localTime: number) {
     ctx.fillText(layer.label, 0, -h / 2 - boxH / 2 - 13);
   }
 
+  ctx.restore();
+}
+
+/* ----------------------------------------------------- null & adjustment */
+
+/** Preview-only control guide for Null Object rigs; omitted when exporting. */
+function drawNullOverlay(ctx: Ctx, layer: NullLayer, selected: boolean): void {
+  const { width: w, height: h } = layer.size;
+  const hw = w / 2;
+  const hh = h / 2;
+  const color = layer.labelColor ?? '#F59E0B';
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = selected ? 3 : 2;
+  ctx.setLineDash([8, 6]);
+  ctx.strokeRect(-hw, -hh, w, h);
+  ctx.setLineDash([]);
+
+  // Corner brackets for quick visual recognition on crowded compositions.
+  const tick = Math.min(20, w * 0.16, h * 0.16);
+  ctx.lineWidth = selected ? 4 : 3;
+  ctx.beginPath();
+  ctx.moveTo(-hw, -hh + tick); ctx.lineTo(-hw, -hh); ctx.lineTo(-hw + tick, -hh);
+  ctx.moveTo(hw - tick, -hh); ctx.lineTo(hw, -hh); ctx.lineTo(hw, -hh + tick);
+  ctx.moveTo(-hw, hh - tick); ctx.lineTo(-hw, hh); ctx.lineTo(-hw + tick, hh);
+  ctx.moveTo(hw - tick, hh); ctx.lineTo(hw, hh); ctx.lineTo(hw, hh - tick);
+  ctx.stroke();
+
+  // Center anchor crosshair.
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-14, 0); ctx.lineTo(14, 0);
+  ctx.moveTo(0, -14); ctx.lineTo(0, 14);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 5, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Snapshots the composited frame below and re-draws it through effects, blend, and mask. */
+function drawAdjustmentLayer(
+  ctx: Ctx,
+  layer: AdjustmentLayer,
+  opacity: number,
+  blur: number,
+  canvas: Size,
+): void {
+  const scratch = getAdjustmentCanvas(canvas.width, canvas.height);
+  if (!scratch) return;
+
+  scratch.ctx.save();
+  scratch.ctx.setTransform(1, 0, 0, 1, 0, 0);
+  scratch.ctx.clearRect(0, 0, canvas.width, canvas.height);
+  scratch.ctx.drawImage(ctx.canvas, 0, 0, canvas.width, canvas.height);
+  scratch.ctx.restore();
+
+  ctx.save();
+  if (layer.mask && layer.mask !== 'none') {
+    clipMaskPath(ctx, layer.mask, 0, 0, canvas.width, canvas.height, 0);
+    ctx.clip();
+  }
+  ctx.globalAlpha = clamp(opacity, 0, 1);
+  ctx.globalCompositeOperation = blendModeToComposite(layer.blendMode);
+  const filter = buildFilterString(blur, layer.effects);
+  if (filter !== 'none') ctx.filter = filter;
+  ctx.drawImage(scratch.canvas, 0, 0, canvas.width, canvas.height);
+  ctx.filter = 'none';
+  if (layer.effects && layer.effects.vignette > 0.01) {
+    drawVignette(ctx, layer.effects.vignette, 0, 0, canvas.width, canvas.height);
+  }
   ctx.restore();
 }

@@ -13,8 +13,12 @@ import type { Scene } from '../core/types';
 
 function activeMedia(scene: Scene, time: number) {
   const out: { assetId: string; sourceTime: number; rate: number; volume: number }[] = [];
+  const hasSolo = scene.layers.some(
+    (l) => (l.type === 'audio' || l.type === 'video') && Boolean(l.solo),
+  );
   for (const layer of scene.layers) {
     if (layer.hidden) continue;
+    if (hasSolo && (layer.type === 'audio' || layer.type === 'video') && !layer.solo) continue;
     const local = time - layer.start;
     if (local < 0 || local >= layer.duration) continue;
     if (layer.type === 'video') {
@@ -60,19 +64,28 @@ export function usePlayback(pool: MediaPool | null) {
       // A tab that was backgrounded produces a huge delta; clamp rather than jump.
       const step = Math.min(dt, 0.25);
 
+      const scene = state.project.scenes[state.activeSceneIndex];
       const duration = state.sceneDuration();
-      let next = state.playhead + step;
+      const workStart =
+        scene?.workAreaStart !== undefined ? Math.max(0, Math.min(scene.workAreaStart, duration)) : 0;
+      const workEnd =
+        scene?.workAreaEnd !== undefined
+          ? Math.max(workStart + 0.05, Math.min(scene.workAreaEnd, duration))
+          : duration;
 
-      if (next >= duration) {
+      let next = state.playhead + step;
+      if (next >= workEnd) {
         if (state.loop) {
-          next = 0;
+          next = workStart;
         } else {
           rafRef.current = 0;
           lastTick.current = 0;
-          useEditor.setState({ playhead: duration, isPlaying: false });
+          useEditor.setState({ playhead: workEnd, isPlaying: false });
           pool.pause();
           return;
         }
+      } else if (next < workStart) {
+        next = workStart;
       }
 
       useEditor.setState({ playhead: next });

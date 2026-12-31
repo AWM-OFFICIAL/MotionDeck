@@ -149,6 +149,28 @@ export function useShortcuts({ onExport, onRecord }: ShortcutHandlers) {
           e.preventDefault();
           store.easyEaseSelected();
           break;
+        case 'b':
+        case 'B':
+          e.preventDefault();
+          store.setWorkArea(store.playhead, undefined);
+          store.showToast(`Work Area start set to ${store.playhead.toFixed(2)}s.`, 'info');
+          break;
+        case 'n':
+        case 'N':
+          e.preventDefault();
+          store.setWorkArea(undefined, store.playhead);
+          store.showToast(`Work Area end set to ${store.playhead.toFixed(2)}s.`, 'info');
+          break;
+        case 'j':
+        case 'J':
+          e.preventDefault();
+          store.jumpToKeyframe('prev');
+          break;
+        case 'k':
+        case 'K':
+          e.preventDefault();
+          store.jumpToKeyframe('next');
+          break;
         case '?':
         case 'F1':
           e.preventDefault();

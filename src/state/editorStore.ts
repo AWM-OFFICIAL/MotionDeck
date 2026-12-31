@@ -28,7 +28,8 @@ import type {
   Size,
   VideoLayer,
 } from '../core/types';
-import { createProject, createScene, defaultExportSettings } from '../core/defaults';
+import { LAYER_LABEL_COLORS, createProject, createScene, defaultExportSettings } from '../core/defaults';
+import { findAdjacentKeyframeTime } from '../core/hierarchy';
 import { emptyImportRecording } from '../platform/mediaImport';
 import { uid } from '../core/ids';
 import { clamp } from '../core/easing';
@@ -139,6 +140,13 @@ interface EditorActions {
   staggerSelectedLayers: (stepSeconds?: number) => void;
   sequenceSelectedLayers: () => void;
   matchSelectedDurations: () => void;
+
+  /* work area, solo, labels, keyframe jump */
+  setWorkArea: (start: number | undefined, end: number | undefined) => void;
+  clearWorkArea: () => void;
+  toggleLayerSolo: (id: string) => void;
+  cycleLayerLabelColor: (id: string) => void;
+  jumpToKeyframe: (direction: 'prev' | 'next') => void;
 
   /* assets */
   addAssets: (assets: MediaAsset[]) => void;
@@ -924,6 +932,60 @@ export const useEditor = create<EditorStore>((set, get) => ({
     get().showToast('Matched layer end times.', 'success');
   },
 
+  /* -------------------------------- work area, solo, labels, keyframe nav */
+
+  setWorkArea: (start, end) =>
+    get().mutate('Set work area', (d) => {
+      const scene = d.scenes[d.scenes.length > get().activeSceneIndex ? get().activeSceneIndex : 0];
+      if (!scene) return;
+      const dur = totalSceneDuration(scene);
+      const nextStart = start !== undefined ? clamp(Number(start.toFixed(3)), 0, dur) : scene.workAreaStart;
+      const nextEnd = end !== undefined ? clamp(Number(end.toFixed(3)), 0, dur) : scene.workAreaEnd;
+      scene.workAreaStart = nextStart;
+      scene.workAreaEnd =
+        nextEnd !== undefined && nextStart !== undefined && nextEnd < nextStart + 0.1
+          ? clamp(nextStart + 0.1, 0, dur)
+          : nextEnd;
+    }),
+
+  clearWorkArea: () =>
+    get().mutate('Clear work area', (d) => {
+      const scene = d.scenes[get().activeSceneIndex];
+      if (!scene) return;
+      scene.workAreaStart = undefined;
+      scene.workAreaEnd = undefined;
+    }),
+
+  toggleLayerSolo: (id) =>
+    get().mutate('Toggle solo', (d) => {
+      const scene = d.scenes[get().activeSceneIndex];
+      const layer = scene?.layers.find((l) => l.id === id);
+      if (layer) layer.solo = !layer.solo;
+    }),
+
+  cycleLayerLabelColor: (id) =>
+    get().mutate('Change label color', (d) => {
+      const scene = d.scenes[get().activeSceneIndex];
+      const layer = scene?.layers.find((l) => l.id === id);
+      if (!layer) return;
+      const idx = LAYER_LABEL_COLORS.findIndex((c) => c.hex === layer.labelColor);
+      layer.labelColor = LAYER_LABEL_COLORS[(idx + 1) % LAYER_LABEL_COLORS.length].hex;
+    }),
+
+  jumpToKeyframe: (direction) => {
+    const state = get();
+    const scene = state.activeScene();
+    const target = findAdjacentKeyframeTime(scene, state.selectedLayerIds, state.playhead, direction);
+    if (target === null) {
+      state.showToast(
+        direction === 'prev' ? 'No earlier keyframe.' : 'No later keyframe.',
+        'info',
+      );
+      return;
+    }
+    set({ playhead: clamp(target, 0, totalSceneDuration(scene)) });
+  },
+
   /* --------------------------------------------------------------- assets */
 
   addAssets: (assets) =>
@@ -1086,6 +1148,8 @@ export const layerTypeLabel: Record<LayerType, string> = {
   callout: 'Callout',
   frame: 'Frame',
   audio: 'Audio',
+  null: 'Null Object',
+  adjustment: 'Adjustment',
 };
 
 export { defaultExportSettings };

@@ -83,6 +83,8 @@ export const SHORTCUT_GROUPS: { title: string; items: { keys: string; action: st
       { keys: 'Ctrl + Z', action: 'Undo' },
       { keys: 'Ctrl + Shift + Z', action: 'Redo' },
       { keys: 'F9', action: 'Easy Ease keyframes' },
+      { keys: 'J / K', action: 'Prev / next keyframe' },
+      { keys: 'B / N', action: 'Set Work Area start / end' },
       { keys: 'S', action: 'Split clip at playhead' },
       { keys: 'Ctrl + D', action: 'Duplicate layer' },
       { keys: 'G / Shift + G', action: 'Group / ungroup' },

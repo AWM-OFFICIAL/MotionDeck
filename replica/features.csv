@@ -1,0 +1,36 @@
+feature,area,priority,original,clone,notes
+Composition canvas preview and zoom/fit,Composition,must,yes,yes,CanvasStage with zoom pan fit snap guides
+Multi-scene storyboard (nested sequences),Composition,should,yes,yes,SceneStrip with transitions and reorder
+Multi-track timeline with move trim and split,Timeline,must,yes,yes,Timeline with snapping waveforms and S split
+Work Area bar (B/N shortcuts) and loop range,Timeline,should,yes,yes,workAreaStart/workAreaEnd clamp playback loop
+Layer Solo switch (visual and audio),Timeline,should,yes,yes,Compositor and usePlayback honor solo
+Layer color labels (8 swatches),Timeline,could,yes,yes,Cycle swatch on lane header tints clip bar
+Video image text shape and audio layers,Layers,must,yes,yes,Full CRUD and z-order reordering
+Null Object layer (render-invisible rig),Layers,must,yes,yes,Dashed amber overlay in preview hidden in export
+Adjustment Layer (stack-wide effects/looks),Layers,must,yes,yes,Snapshots canvas below and applies filters mask vignette
+Multi-level parenting / pick-whip hierarchy,Layers,must,yes,yes,Cycle-safe resolveWorldParentTransform
+Frame / device mockup nesting,Layers,could,yes,yes,Phone and browser chrome nesting via frameNest
+Hide and lock layer switches,Layers,must,yes,yes,In both Timeline headers and Inspector header
+Keyframes (x y scale rotation opacity blur radius),Animation,must,yes,yes,Draggable diamonds on timeline
+Auto-Key stopwatch recording,Animation,must,yes,yes,Writes keyframes automatically on edit
+Easy Ease (F9) smoothing,Animation,must,yes,yes,Smooths selected keyframes in one press
+Previous / Next keyframe jump (J/K),Animation,should,yes,yes,findAdjacentKeyframeTime across layers
+Graph Curve Editor (visual easing curves),Animation,should,yes,yes,SVG easing and velocity curve editor with presets
+Motion presets (entrance emphasis exit),Animation,could,yes,yes,Beginner-friendly Animate library with preview
+2.5D tilt perspective controls,Animation,should,yes,yes,Hero Left/Right Pitch Back Isometric plus presets
+Stagger / sequence / match end choreography,Animation,should,yes,yes,One-click multi-layer timing actions
+Color looks and adjustment sliders,Effects,must,yes,yes,Brightness contrast saturation blur vignette
+Shape masks (circle pill arch diamond),Effects,must,yes,yes,Applies on video image frame and adjustment layers
+Blend modes (normal screen multiply overlay lighten darken),Effects,must,yes,yes,GlobalCompositeOperation per layer
+Motion blur on fast transforms,Effects,could,yes,yes,Shutter-path sampling in compositor
+Callouts and animated click/cursor rigs,Effects,could,yes,yes,Click ripple and cursor click callouts
+Audio fade in/out volume mute and waveforms,Audio,should,yes,yes,Mixer matches live playback fades
+Export MP4/WebM (WebCodecs) GIF PNG JPG,Export,must,yes,yes,Same renderScene pipeline for preview and export
+Command Palette (Ctrl+K / Cmd+K),UX,could,no,yes,MotionDeck studio addition
+Screen recording and global click capture,Capture,could,no,yes,Desktop Tauri addition
+True 3D camera/lights and Cinema 4D engine,3D,could,yes,skip,Out of scope for 2D/2.5D Canvas2D compositor
+Native .aex plugin ABI and .aep project import,Ecosystem,could,yes,skip,Proprietary Adobe SDK and binary format
+Mocha planar tracking and Roto Brush ML,ML,could,yes,skip,Requires heavy native ML models
+Dynamic Link IPC to Premiere/Media Encoder,Ecosystem,could,yes,skip,Adobe ecosystem integration
+Arbitrary JS expressions sandbox,Animation,could,yes,skip,Deferred for safety and simplicity
+Network render farm and cloud Team Projects,Collaboration,could,yes,skip,MotionDeck is local-first

@@ -10,9 +10,11 @@ import { useCallback, useRef, useState } from 'react';
 import { useEditor, type SidebarSection } from '../state/editorStore';
 import { placeVideoAsset } from './placeFootage';
 import {
+  createAdjustmentLayer,
   createAudioLayer,
   createCalloutLayer,
   createImageLayer,
+  createNullLayer,
   createShapeLayer,
   createTextLayer,
 } from '../core/defaults';
@@ -24,6 +26,7 @@ import { Button, EmptyState, IconButton, PanelSection, TextInput, Tooltip } from
 import {
   IconArrow,
   IconAudio,
+  IconBackground,
   IconCallout,
   IconCursor,
   IconDevice,
@@ -31,6 +34,7 @@ import {
   IconEye,
   IconEyeOff,
   IconImport,
+  IconKeyframe,
   IconLock,
   IconMedia,
   IconProject,
@@ -679,6 +683,25 @@ function ElementsPanel() {
                   onClick={() => add(createCalloutLayer(c.kind), 'Add callout')}
                 />
               ))}
+            </div>
+          </PanelSection>
+
+          <PanelSection title="Compositing">
+            <div className="grid grid-cols-2 gap-1.5">
+              {match('Null Object', 'null rig parent controller after effects') && (
+                <ElementButton
+                  icon={<IconKeyframe size={15} />}
+                  label="Null Object"
+                  onClick={() => add(createNullLayer(playhead), 'Add null object')}
+                />
+              )}
+              {match('Adjustment Layer', 'adjustment grade color look filter blur mask after effects') && (
+                <ElementButton
+                  icon={<IconBackground size={15} />}
+                  label="Adjustment Layer"
+                  onClick={() => add(createAdjustmentLayer(playhead), 'Add adjustment layer')}
+                />
+              )}
             </div>
           </PanelSection>
 

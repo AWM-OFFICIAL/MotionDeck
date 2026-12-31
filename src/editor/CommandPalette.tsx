@@ -6,7 +6,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useEditor } from '../state/editorStore';
-import { createCalloutLayer, createShapeLayer, createTextLayer } from '../core/defaults';
+import {
+  createAdjustmentLayer,
+  createCalloutLayer,
+  createNullLayer,
+  createShapeLayer,
+  createTextLayer,
+} from '../core/defaults';
 import { autoDesign } from '../library/autoDesign';
 import { formatShortcut } from '../platform/env';
 import { IconSearch } from '../ui/icons';
@@ -182,6 +188,26 @@ export function CommandPalette({
         keywords: 'new slide storyboard section',
         run: () => useEditor.getState().addScene(),
       },
+      {
+        id: 'add-null',
+        label: 'Add Null Object',
+        category: 'Create',
+        keywords: 'null rig parent controller compositing after effects',
+        run: () => {
+          const st = useEditor.getState();
+          st.addLayer(createNullLayer(st.playhead), 'Add null object');
+        },
+      },
+      {
+        id: 'add-adjustment',
+        label: 'Add Adjustment Layer',
+        category: 'Create',
+        keywords: 'adjustment grade color look filter blur mask compositing after effects',
+        run: () => {
+          const st = useEditor.getState();
+          st.addLayer(createAdjustmentLayer(st.playhead), 'Add adjustment layer');
+        },
+      },
     ];
 
     // Selected Layer actions
@@ -245,6 +271,13 @@ export function CommandPalette({
           keywords: 'smooth curve bezier after effects',
           run: () => useEditor.getState().easyEaseSelected(),
         },
+        {
+          id: 'toggle-solo',
+          label: primaryLayer.solo ? 'Unsolo Layer' : 'Solo Layer',
+          category: 'Selected Layer',
+          keywords: 'isolate audio visual timeline after effects',
+          run: () => useEditor.getState().toggleLayerSolo(primaryLayer.id),
+        },
       );
 
       if (selectedIds.length >= 2) {
@@ -297,6 +330,51 @@ export function CommandPalette({
         shortcut: '0',
         keywords: 'zoom reset center view',
         run: () => useEditor.getState().setCanvasFit(true),
+      },
+      {
+        id: 'work-area-start',
+        label: 'Set Work Area Start',
+        category: 'View & Mode',
+        shortcut: 'B',
+        keywords: 'loop range in point begin after effects',
+        run: () => {
+          const st = useEditor.getState();
+          st.setWorkArea(st.playhead, undefined);
+        },
+      },
+      {
+        id: 'work-area-end',
+        label: 'Set Work Area End',
+        category: 'View & Mode',
+        shortcut: 'N',
+        keywords: 'loop range out point end after effects',
+        run: () => {
+          const st = useEditor.getState();
+          st.setWorkArea(undefined, st.playhead);
+        },
+      },
+      {
+        id: 'clear-work-area',
+        label: 'Clear Work Area',
+        category: 'View & Mode',
+        keywords: 'reset loop range timeline',
+        run: () => useEditor.getState().clearWorkArea(),
+      },
+      {
+        id: 'prev-keyframe',
+        label: 'Jump to Previous Keyframe',
+        category: 'View & Mode',
+        shortcut: 'J',
+        keywords: 'navigate animation timeline after effects',
+        run: () => useEditor.getState().jumpToKeyframe('prev'),
+      },
+      {
+        id: 'next-keyframe',
+        label: 'Jump to Next Keyframe',
+        category: 'View & Mode',
+        shortcut: 'K',
+        keywords: 'navigate animation timeline after effects',
+        run: () => useEditor.getState().jumpToKeyframe('next'),
       },
       {
         id: 'play-pause',

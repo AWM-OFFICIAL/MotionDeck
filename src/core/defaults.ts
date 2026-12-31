@@ -1,5 +1,6 @@
 import { uid } from './ids';
 import type {
+  AdjustmentLayer,
   AudioLayer,
   BackgroundSpec,
   BlendMode,
@@ -15,6 +16,7 @@ import type {
   LayerEffects,
   MaskShape,
   MotionSpec,
+  NullLayer,
   Project,
   Scene,
   ShadowSpec,
@@ -297,6 +299,35 @@ export function createFrameLayer(
     border: defaultBorder(),
     glow: defaultGlow(),
     motion: { ...defaultMotion(), entrance: 'floatIn', entranceDuration: 0.8 },
+  };
+}
+
+export const LAYER_LABEL_COLORS = [
+  { id: 'cyan', label: 'Cyan', hex: '#22D3EE' },
+  { id: 'amber', label: 'Amber', hex: '#F59E0B' },
+  { id: 'lavender', label: 'Lavender', hex: '#A78BFA' },
+  { id: 'mint', label: 'Mint', hex: '#34D399' },
+  { id: 'rose', label: 'Rose', hex: '#FB7185' },
+  { id: 'blue', label: 'Blue', hex: '#60A5FA' },
+  { id: 'peach', label: 'Peach', hex: '#FB923C' },
+  { id: 'gray', label: 'Gray', hex: '#94A3B8' },
+] as const;
+
+export function createNullLayer(start = 0, duration = 5): NullLayer {
+  return {
+    ...baseLayer('Null Object', start, duration),
+    type: 'null',
+    size: { width: 180, height: 180 },
+    labelColor: '#F59E0B',
+  };
+}
+
+export function createAdjustmentLayer(start = 0, duration = 5): AdjustmentLayer {
+  return {
+    ...baseLayer('Adjustment Layer', start, duration),
+    type: 'adjustment',
+    labelColor: '#A78BFA',
+    effects: defaultEffects(),
   };
 }
 

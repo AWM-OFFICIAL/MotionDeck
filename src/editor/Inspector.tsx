@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEditor } from '../state/editorStore';
 import type {
+  AdjustmentLayer,
   AnimatableProperty,
   BlendMode,
   CalloutLayer,
@@ -15,11 +16,13 @@ import type {
   EasingName,
   Layer,
   MaskShape,
+  NullLayer,
   ShapeLayer,
   TextAnimation,
   TextLayer,
   VideoLayer,
 } from '../core/types';
+import { wouldCreateParentCycle } from '../core/hierarchy';
 import {
   Button,
   Chip,
@@ -102,6 +105,7 @@ import { mediaSourceLabel, importMedia, guessMime } from '../platform/mediaImpor
 import type { CursorEvent, MotionSpec } from '../core/types';
 import { DetectedTapsDialog } from './DetectedTapsDialog';
 import { openAppScreenCrop } from './AppScreenCropDialog';
+import { GraphCurveEditor } from './GraphCurveEditor';
 
 interface Props {
   focusPickMode: boolean;
@@ -442,7 +446,9 @@ function LayerInspector({
       )}
       {layer.type === 'video' && layer.appScreen?.enabled && <AppScreenPanel layer={layer} />}
       {layer.type === 'frame' && <FrameLayerInspector layer={layer} />}
-      {layer.type !== 'video' && layer.type !== 'audio' && <AttachToAppScreen layer={layer} />}
+      {layer.type === 'null' && <NullLayerInspector layer={layer} />}
+      {layer.type === 'adjustment' && <AdjustmentLayerInspector layer={layer} />}
+      {layer.type !== 'audio' && <AttachToAppScreen layer={layer} />}
       {(layer.type === 'video' || layer.type === 'frame' || layer.type === 'image') && (
         <EffectsInspector layer={layer} />
       )}
@@ -1128,7 +1134,7 @@ function FrameLayerInspector({ layer }: { layer: FrameLayer }) {
 function EffectsInspector({
   layer,
 }: {
-  layer: Extract<Layer, { type: 'video' | 'frame' | 'image' }>;
+  layer: Extract<Layer, { type: 'video' | 'frame' | 'image' | 'adjustment' }>;
 }) {
   const updateLayer = useEditor((s) => s.updateLayer);
   const border = layer.border ?? defaultBorder();
@@ -1317,37 +1323,89 @@ function EffectsInspector({
   );
 }
 
+function NullLayerInspector({ layer }: { layer: NullLayer }) {
+  const updateLayer = useEditor((s) => s.updateLayer);
+  return (
+    <PanelSection title="Null Object">
+      <p className="mb-2.5 text-[11px] leading-relaxed text-[var(--color-ink-400)]">
+        Null Objects never appear in exports. Parent other layers to this Null below to move,
+        scale, or rotate them together.
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Guide width">
+          <NumberInput
+            value={layer.size.width}
+            min={40}
+            max={1000}
+            step={10}
+            onChange={(width) => updateLayer(layer.id, { size: { ...layer.size, width } }, 'Resize Null guide', true)}
+          />
+        </Field>
+        <Field label="Guide height">
+          <NumberInput
+            value={layer.size.height}
+            min={40}
+            max={1000}
+            step={10}
+            onChange={(height) => updateLayer(layer.id, { size: { ...layer.size, height } }, 'Resize Null guide', true)}
+          />
+        </Field>
+      </div>
+    </PanelSection>
+  );
+}
+
+function AdjustmentLayerInspector({ layer }: { layer: AdjustmentLayer }) {
+  return (
+    <>
+      <PanelSection title="Adjustment Layer">
+        <p className="text-[11px] leading-relaxed text-[var(--color-ink-400)]">
+          Applies looks, filters, blend mode, and mask to every layer below it in the stack.
+        </p>
+      </PanelSection>
+      <EffectsInspector layer={layer} />
+    </>
+  );
+}
+
 function AttachToAppScreen({ layer }: { layer: Layer }) {
   const updateLayer = useEditor((s) => s.updateLayer);
   const scene = useEditor((s) => s.project.scenes[s.activeSceneIndex]);
-  // Any video clip (recorded or imported) can be a parent.
-  const videos = scene.layers.filter(
-    (l): l is VideoLayer => l.type === 'video' && l.id !== layer.id,
+  const parents = scene.layers.filter(
+    (l) =>
+      l.type !== 'audio' &&
+      l.type !== 'adjustment' &&
+      !wouldCreateParentCycle(scene, layer.id, l.id),
   );
-  if (videos.length === 0) return null;
+  if (parents.length === 0) return null;
   const attached = layer.attachToLayerId ?? '';
 
   return (
-    <PanelSection title="Attach to Video">
+    <PanelSection title="Parent & Link">
       <Select
         value={attached || 'none'}
         options={[
-          { id: 'none', label: 'Off' },
-          ...videos.map((l) => ({
+          { id: 'none', label: 'None' },
+          ...parents.map((l) => ({
             id: l.id,
-            label: l.appScreen?.enabled ? `${l.name} (App Screen)` : l.name,
+            label:
+              l.type === 'null'
+                ? `${l.name} (Null)`
+                : l.type === 'video' && l.appScreen?.enabled
+                  ? `${l.name} (App Screen)`
+                  : l.name,
           })),
         ]}
         onChange={(id) =>
           updateLayer(
             layer.id,
             { attachToLayerId: id === 'none' ? undefined : id },
-            id === 'none' ? 'Detach from video' : 'Attach to video',
+            id === 'none' ? 'Unlink parent' : 'Link parent layer',
           )
         }
       />
       <p className="mt-1.5 text-[11px] text-[var(--color-ink-400)]">
-        When on, this overlay follows the video as it moves, scales, and rotates.
+        Follows the parent layer's position, scale, and rotation recursively.
       </p>
     </PanelSection>
   );
@@ -2884,6 +2942,7 @@ function KeyframeInspector({ layer }: { layer: Layer }) {
         Turn on Auto-Key, scrub the timeline, and move, scale, or fade to animate automatically, or
         press <kbd className="rounded bg-white/10 px-1">F9</kbd> to smooth keyframes.
       </p>
+      <GraphCurveEditor layer={layer} />
       {KEYFRAME_PROPERTIES.map((prop) => {
         const track = layer.keyframes[prop.id] ?? [];
         return (
