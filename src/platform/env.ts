@@ -13,7 +13,7 @@ export interface Capabilities {
   /** Running inside the Tauri desktop shell. */
   isDesktop: boolean;
   platform: string;
-  /** `getDisplayMedia` — screen/window/monitor capture. */
+  /** `getDisplayMedia`: screen, window, and monitor capture. */
   screenCapture: boolean;
   /** Browsers gate system audio capture; Chromium on desktop OSes supports it. */
   systemAudio: boolean;

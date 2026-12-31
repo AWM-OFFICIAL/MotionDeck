@@ -42,7 +42,7 @@ export type MediaKind = 'video' | 'audio' | 'image';
 
 /**
  * A reference to a media file. `storageKey` points at the local media vault
- * (OPFS in the WebView, app-data directory under Tauri) — the project never inlines
+ * (OPFS in the WebView, app-data directory under Tauri); the project never inlines
  * or duplicates the bytes.
  */
 export interface MediaAsset {
@@ -392,7 +392,7 @@ export interface AppScreenSpec {
   cropTrack?: CropTrack;
   /**
    * When true, motion/camera operate on the full source instead of the crop.
-   * Default false — once cropped, animate the app screen only.
+   * Default false; once cropped, animate the app screen only.
    */
   animateFullRecording: boolean;
   /** Crop snapshot before app-screen mode, used by Restore Original. */
@@ -415,7 +415,7 @@ export interface VideoLayer extends BaseLayer {
   cornerRadius: number;
   shadow: ShadowSpec;
   background: BackgroundSpec;
-  /** Legacy baked frame — prefer a separate FrameLayer. */
+  /** Legacy baked frame; prefer a separate FrameLayer. */
   frame: FrameSpec;
   camera: CameraSpec;
   cursor: CursorSpec;

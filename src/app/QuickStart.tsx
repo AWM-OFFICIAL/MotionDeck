@@ -1,9 +1,4 @@
-/**
- * Quick Mode wizard — the easiest path through MotionDeck.
- *
- * Five short questions, then a finished composition. Every answer maps onto real
- * template/composition data; nothing here is decorative.
- */
+/** Quick Mode wizard for building a demo in five steps. */
 
 import { useMemo, useState } from 'react';
 import clsx from 'clsx';
@@ -116,7 +111,7 @@ export function QuickStart({ open, onClose, onCreate }: Props) {
             </Button>
           ) : (
             <Button variant="primary" onClick={create}>
-              Create Video
+              Create video
             </Button>
           )}
         </>

@@ -11,7 +11,7 @@ let instance: FFmpeg | null = null;
 let loadPromise: Promise<FFmpeg> | null = null;
 let transcodeQueue: Promise<void> = Promise.resolve();
 
-const MAX_BYTES = 180 * 1024 * 1024; // ~180 MB — wasm memory / UX ceiling
+const MAX_BYTES = 180 * 1024 * 1024; // ~180 MB wasm memory / UX ceiling
 
 export function canUseFfmpegWasm(): boolean {
   return typeof WebAssembly === 'object' && typeof Worker !== 'undefined';
@@ -136,7 +136,7 @@ async function runTranscodeWithWasm(
     if (!(data instanceof Uint8Array) || data.byteLength < 1024) {
       throw new Error('Conversion produced an empty file.');
     }
-    // Copy into a fresh buffer — FFmpeg FS memory is reused.
+    // Copy into a fresh buffer because FFmpeg FS memory is reused.
     const copy = new Uint8Array(data.byteLength);
     copy.set(data);
     return new Blob([copy.buffer], { type: 'video/mp4' });

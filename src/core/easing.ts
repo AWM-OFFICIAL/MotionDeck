@@ -79,7 +79,7 @@ export const EASING_FNS: Record<EasingName, EasingFn> = {
   easeIn: cubicBezier(0.42, 0, 1, 1),
   easeOut: cubicBezier(0, 0, 0.58, 1),
   easeInOut: cubicBezier(0.42, 0, 0.58, 1),
-  // Deliberately soft — this is the default for camera moves so they never snap.
+  // Soft default for camera moves so they never snap.
   smooth: cubicBezier(0.33, 0, 0.16, 1),
   spring: springEase(),
   elastic,

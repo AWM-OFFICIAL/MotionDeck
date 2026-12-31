@@ -1,6 +1,6 @@
 [package]
 name = "motiondeck"
-version = "0.1.0"
+version = "0.1.1"
 description = "MotionDeck — professional app motion graphics without the complexity."
 authors = ["WAYYSTAR Technologies"]
 edition = "2021"

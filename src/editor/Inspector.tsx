@@ -45,7 +45,6 @@ import {
   IconEyeOff,
   IconKeyframe,
   IconLock,
-  IconSparkle,
   IconTrash,
   IconUnlock,
 } from '../ui/icons';
@@ -127,11 +126,11 @@ export function Inspector({ focusPickMode, onToggleFocusPick, cursorMarkMode, on
     >
       <header className="hairline-b flex h-10 shrink-0 items-center justify-between gap-2 px-3.5">
         <div className="flex min-w-0 items-center gap-1.5">
-          <h2 className="truncate text-[11px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-300)]">
+          <h2 className="truncate text-[12px] font-semibold text-[var(--color-ink-100)]">
             {layer ? layer.name : selectedIds.length > 1 ? `${selectedIds.length} selected` : 'Scene'}
           </h2>
           {layer && (
-            <span className="shrink-0 rounded-[4px] border border-white/8 bg-[var(--color-ink-900)] px-1.5 py-0.5 text-[9.5px] font-medium uppercase tracking-wide text-[var(--color-ink-400)]">
+            <span className="shrink-0 rounded-[4px] border border-white/8 bg-[var(--color-ink-900)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-ink-400)]">
               {layer.type}
             </span>
           )}
@@ -360,7 +359,7 @@ function MultiInspector({ ids }: { ids: string[] }) {
             Ungroup
           </Button>
         </div>
-        <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-400)]">
+        <p className="mb-1.5 text-[11.5px] font-semibold text-[var(--color-ink-300)]">
           Align
         </p>
         <div className="mb-3 grid grid-cols-3 gap-1">
@@ -386,7 +385,7 @@ function MultiInspector({ ids }: { ids: string[] }) {
 
       <PanelSection title="Timing & Choreography">
         <p className="mb-2.5 text-[11px] leading-relaxed text-[var(--color-ink-400)]">
-          One-click motion timing — no manual timeline dragging needed.
+          One-click motion timing without manual timeline dragging.
         </p>
         <div className="space-y-1.5">
           <Button size="sm" fullWidth onClick={() => staggerSelectedLayers(0.18)}>
@@ -711,7 +710,7 @@ function AppScreenPanel({ layer }: { layer: VideoLayer }) {
       if (video?.type === 'video') {
         video.frame = { kind: 'none', url: video.frame.url };
         video.groupId = frame.groupId;
-        // Nest owns world placement — app screen offsets become nest-local.
+        // Nest owns world placement; app screen offsets become nest-local.
         video.position = { x: 0, y: 0 };
         video.rotation = 0;
         video.scale = 1;
@@ -721,7 +720,7 @@ function AppScreenPanel({ layer }: { layer: VideoLayer }) {
     showToast(
       updatedExisting
         ? 'Phone frame updated.'
-        : 'Phone frame added — app screen is nested inside the bezel.',
+        : 'Phone frame added. The app screen is nested inside the bezel.',
       'success',
     );
   };
@@ -741,7 +740,7 @@ function AppScreenPanel({ layer }: { layer: VideoLayer }) {
   const applyAutoTap = async (pack: AutoTapPackId) => {
     let cursor = asset?.recording?.cursor ?? [];
     if (!cursor.length && asset) {
-      showToast('No tap data yet — detecting from video…', 'info');
+      showToast('No tap data yet. Detecting from video…', 'info');
       const url = await getMediaUrl(asset.storageKey);
       if (!url) {
         showToast('Could not load video for tap detection.', 'error');
@@ -862,7 +861,7 @@ function AppScreenPanel({ layer }: { layer: VideoLayer }) {
             </div>
 
             <div>
-              <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-400)]">
+              <p className="mb-1.5 text-[11.5px] font-semibold text-[var(--color-ink-300)]">
                 Add phone frame
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -873,7 +872,7 @@ function AppScreenPanel({ layer }: { layer: VideoLayer }) {
                 <Chip onClick={removePhoneFrames}>No Frame</Chip>
               </div>
               <p className="mt-1 text-[11px] text-[var(--color-ink-500)]">
-                Frame is a separate layer — move, scale, and animate it independently.
+                Frame is a separate layer. Move, scale, and animate it independently.
               </p>
             </div>
 
@@ -902,7 +901,7 @@ function AppScreenPanel({ layer }: { layer: VideoLayer }) {
             </Field>
 
             <div>
-              <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-400)]">
+              <p className="mb-1.5 text-[11.5px] font-semibold text-[var(--color-ink-300)]">
                 Auto Tap
               </p>
               <div className="mb-1.5 flex flex-wrap gap-1.5">
@@ -1015,8 +1014,8 @@ function AppScreenPanel({ layer }: { layer: VideoLayer }) {
             </div>
 
             <div className="pt-1">
-              <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-400)]">
-                App Motion
+              <p className="mb-1.5 text-[11.5px] font-semibold text-[var(--color-ink-300)]">
+                App motion
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {[
@@ -1321,7 +1320,7 @@ function EffectsInspector({
 function AttachToAppScreen({ layer }: { layer: Layer }) {
   const updateLayer = useEditor((s) => s.updateLayer);
   const scene = useEditor((s) => s.project.scenes[s.activeSceneIndex]);
-  // Any video clip can be a parent — recorded or imported.
+  // Any video clip (recorded or imported) can be a parent.
   const videos = scene.layers.filter(
     (l): l is VideoLayer => l.type === 'video' && l.id !== layer.id,
   );
@@ -1422,7 +1421,7 @@ function VideoQuickActions({
   const applyClickPack = async (pack: AutoTapPackId) => {
     let cursor = asset?.recording?.cursor ?? [];
     if (!cursor.length && asset) {
-      showToast('No click data yet — scanning video…', 'info');
+      showToast('No click data yet. Scanning video…', 'info');
       const url = await getMediaUrl(asset.storageKey);
       if (!url) {
         showToast('Could not load video for click detection.', 'error');
@@ -1537,10 +1536,9 @@ function VideoQuickActions({
             variant="primary"
             size="md"
             fullWidth
-            icon={<IconSparkle size={15} />}
             onClick={makeBeautiful}
           >
-            Make It Beautiful
+            Make it beautiful
           </Button>
 
           <Button size="sm" fullWidth onClick={() => openAppScreenCrop(layer.id)}>
@@ -1548,7 +1546,7 @@ function VideoQuickActions({
           </Button>
 
           <div className="pt-1">
-            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-400)]">
+            <p className="mb-1.5 text-[11.5px] font-semibold text-[var(--color-ink-300)]">
               Compositions
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -1585,7 +1583,7 @@ function VideoQuickActions({
                           if (result.background) scene.background = result.background;
                         });
                         setActiveComposition(preset.id);
-                        // Entrance animations start at opacity 0 — scrub past them so
+                        // Entrance animations start at opacity 0; scrub past them so
                         // the recording is visible immediately.
                         const inDur = result.layer.motion.entranceDuration || 0.5;
                         useEditor.getState().setPlayhead(layer.start + Math.min(inDur * 0.85, 0.7));
@@ -1612,7 +1610,7 @@ function VideoQuickActions({
             content={
               hasCursorData
                 ? `Build camera moves from ${clickCount} recorded clicks`
-                : 'No click data yet — use Mark path or Pick point'
+                : 'No click data yet. Use Mark path or Pick point.'
             }
           >
             <span className="flex-1">
@@ -1640,7 +1638,7 @@ function VideoQuickActions({
           <p className="text-[11px] leading-relaxed text-[var(--color-ink-400)]">
             {sourceLabel === 'Imported'
               ? 'Imported videos have no click metadata. Run Detect Taps to analyse the footage, or use Mark path / Add Interaction.'
-              : 'No cursor data yet. Play the clip and use Mark path — or Detect Taps to infer presses from the video.'}
+              : 'No cursor data yet. Play the clip and use Mark path, or Detect Taps to infer presses from the video.'}
           </p>
         )}
 
@@ -1690,8 +1688,8 @@ function VideoQuickActions({
           )}
         </div>
         <div className="space-y-1.5 pt-1">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-400)]">
-            Auto Click Packs
+          <p className="text-[11.5px] font-semibold text-[var(--color-ink-300)]">
+            Auto click packs
           </p>
           <div className="flex flex-wrap gap-1.5">
             {AUTO_TAP_PACKS.map((pack) => (
@@ -2070,7 +2068,7 @@ function ReplaceMediaButton({ layer }: { layer: VideoLayer }) {
               });
               showToast(
                 aspectShift
-                  ? 'Media replaced. Aspect ratio changed — check crop and overlays.'
+                  ? 'Media replaced. Aspect ratio changed; check crop and overlays.'
                   : 'Media replaced. Composition preserved.',
                 aspectShift ? 'info' : 'success',
               );
@@ -2099,14 +2097,14 @@ function MotionInspector({ layer }: { layer: Layer }) {
       <Button
         size="sm"
         fullWidth
-        icon={<IconSparkle size={14} />}
+        icon={<IconKeyframe size={14} />}
         onClick={() => window.dispatchEvent(new CustomEvent('motiondeck:open-animate'))}
         className="mb-3"
       >
         Animate
       </Button>
 
-      <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-500)]">
+      <p className="mb-1.5 text-[11.5px] font-semibold text-[var(--color-ink-400)]">
         Quick
       </p>
       <div className="mb-3 flex flex-wrap gap-1.5">
@@ -2168,7 +2166,7 @@ function MotionInspector({ layer }: { layer: Layer }) {
         <div className="animate-in space-y-2">
           {MOTION_GROUPS.map((group) => (
             <div key={group.id}>
-              <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-500)]">
+              <p className="mb-1.5 text-[11.5px] font-semibold text-[var(--color-ink-400)]">
                 {group.label}
               </p>
               <div className="mb-2.5 flex flex-wrap gap-1.5">
@@ -2883,7 +2881,7 @@ function KeyframeInspector({ layer }: { layer: Layer }) {
         </Button>
       </div>
       <p className="text-[11px] leading-relaxed text-[var(--color-ink-400)]">
-        Turn on Auto-Key, scrub the timeline, and move/scale/fade to animate automatically — or
+        Turn on Auto-Key, scrub the timeline, and move, scale, or fade to animate automatically, or
         press <kbd className="rounded bg-white/10 px-1">F9</kbd> to smooth keyframes.
       </p>
       {KEYFRAME_PROPERTIES.map((prop) => {

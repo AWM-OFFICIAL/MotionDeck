@@ -324,7 +324,7 @@ export function AppScreenCropDialog({ open, layerId, onClose }: Props) {
       if (!drag) return;
       const { content: c } = drag;
       if (c.w < 1 || c.h < 1) return;
-      // Deltas in normalised *video* space (not stage space — object-contain aware).
+      // Deltas in normalised *video* space (object-contain aware, not stage space).
       const dx = (ev.clientX - drag.startX) / c.w;
       const dy = (ev.clientY - drag.startY) / c.h;
       let next: Rect;
@@ -455,7 +455,7 @@ export function AppScreenCropDialog({ open, layerId, onClose }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 rounded-[8px] bg-[var(--color-ink-900)] px-2.5 py-2">
-          <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--color-ink-500)]">
+          <span className="text-[11px] font-semibold text-[var(--color-ink-300)]">
             Crop mode
           </span>
           <Segmented
@@ -509,7 +509,7 @@ export function AppScreenCropDialog({ open, layerId, onClose }: Props) {
             <p className="text-[12px] text-[var(--color-ink-300)]">Tracking App Screen…</p>
             <div className="h-1.5 overflow-hidden rounded-full bg-[var(--color-ink-700)]">
               <div
-                className="h-full bg-[var(--color-accent)] transition-all"
+                className="h-full bg-[var(--color-accent)] transition-[width]"
                 style={{ width: `${Math.round(trackProgress * 100)}%` }}
               />
             </div>
@@ -572,7 +572,7 @@ export function AppScreenCropDialog({ open, layerId, onClose }: Props) {
 
           {preview === 'original' && (
             <>
-              {/* Dim outside the crop — four panels so we don't fight letterboxing */}
+              {/* Dim outside the crop using four panels so we avoid fighting letterboxing */}
               <div
                 className="pointer-events-none absolute bg-black/55"
                 style={{ left: 0, top: 0, width: '100%', height: Math.max(0, overlayStyle.top) }}
@@ -695,7 +695,7 @@ export function AppScreenCropDialog({ open, layerId, onClose }: Props) {
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-[8px] bg-[var(--color-ink-900)] px-2.5 py-2">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-ink-500)]">
+      <div className="text-[11px] font-medium text-[var(--color-ink-400)]">
         {label}
       </div>
       <div className="tabular text-[13px] text-[var(--color-ink-100)]">{value}</div>

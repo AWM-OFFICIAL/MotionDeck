@@ -25,7 +25,7 @@ const cacheKeyFor = (storageKey: string, buckets: number) => `${storageKey}:${bu
 
 /**
  * Returns ~N peak samples in 0–1. Empty array if the asset has no audio or
- * decoding fails — callers should fall back to a flat tint.
+ * decoding fails; callers should fall back to a flat tint.
  */
 export async function getWaveformPeaks(
   storageKey: string,

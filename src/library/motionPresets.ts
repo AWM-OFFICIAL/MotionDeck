@@ -1,5 +1,5 @@
 /**
- * Motion presets — beginner vocabulary + Animate library.
+ * Motion presets: beginner vocabulary and Animate library.
  *
  * Each preset is a partial `MotionSpec` patch so applying one never clobbers
  * unrelated settings. Library categories map to how beginners think:
@@ -32,7 +32,7 @@ export interface MotionPreset {
 }
 
 export const MOTION_PRESETS: MotionPreset[] = [
-  // —— Entrance ——
+  // Entrance
   { id: 'none', label: 'None', group: 'basic', category: 'entrance', description: 'No movement.', patch: { entrance: 'none', exit: 'none', idle: 'none' }, preview: 'fade' },
   { id: 'fade', label: 'Fade In', group: 'basic', category: 'entrance', description: 'Smooth opacity fade.', patch: { entrance: 'fade', entranceDuration: 0.6, feel: 'smooth' }, preview: 'fade' },
   { id: 'rise', label: 'Rise', group: 'basic', category: 'entrance', description: 'Rises into place while fading in.', patch: { entrance: 'floatIn', entranceDuration: 0.7, feel: 'smooth' }, preview: 'rise' },
@@ -47,7 +47,7 @@ export const MOTION_PRESETS: MotionPreset[] = [
   { id: 'reveal', label: 'Reveal', group: 'smooth', category: 'entrance', description: 'Clean masked reveal.', patch: { entrance: 'reveal', entranceDuration: 0.7, feel: 'smooth' }, preview: 'scale' },
   { id: 'tiltIn', label: '3D Tilt In', group: 'cinematic', category: 'entrance', description: 'Enters with sleek 3D perspective.', patch: { entrance: 'tiltIn', entranceDuration: 0.85, feel: 'smooth' }, preview: 'rise' },
 
-  // —— Emphasis (idle) ——
+  // Emphasis (idle)
   { id: 'pulse', label: 'Pulse', group: 'energetic', category: 'emphasis', description: 'Subtle scale pulse.', patch: { idle: 'pulse', intensity: 1, feel: 'smooth' }, preview: 'pulse' },
   { id: 'float', label: 'Float', group: 'smooth', category: 'emphasis', description: 'Gentle vertical hover.', patch: { idle: 'float', intensity: 1, feel: 'smooth' }, preview: 'float' },
   { id: 'breathe', label: 'Breathe', group: 'smooth', category: 'emphasis', description: 'Very soft scale/opacity.', patch: { idle: 'breathe', intensity: 0.9, feel: 'smooth' }, preview: 'pulse' },
@@ -58,7 +58,7 @@ export const MOTION_PRESETS: MotionPreset[] = [
   { id: 'highlight', label: 'Highlight', group: 'smooth', category: 'emphasis', description: 'Draws attention without moving much.', patch: { idle: 'highlight', intensity: 1, feel: 'smooth' }, preview: 'pulse' },
   { id: 'tiltFloat', label: '3D Sway', group: 'cinematic', category: 'emphasis', description: 'Gentle 3D hero tilt motion.', patch: { idle: 'tiltFloat', intensity: 0.9, feel: 'smooth' }, preview: 'float' },
 
-  // —— Exit ——
+  // Exit
   { id: 'fadeOut', label: 'Fade Out', group: 'basic', category: 'exit', description: 'Smooth opacity fade.', patch: { exit: 'fade', exitDuration: 0.5, feel: 'smooth' }, preview: 'fade' },
   { id: 'drop', label: 'Drop', group: 'basic', category: 'exit', description: 'Drops gently while fading.', patch: { exit: 'slideDown', exitDuration: 0.55, feel: 'smooth' }, preview: 'slide' },
   { id: 'exitSlideUp', label: 'Slide Up', group: 'basic', category: 'exit', description: 'Exits upward.', patch: { exit: 'slideUp', exitDuration: 0.5, feel: 'smooth' }, preview: 'slide' },
@@ -69,7 +69,7 @@ export const MOTION_PRESETS: MotionPreset[] = [
   { id: 'blurOut', label: 'Blur Out', group: 'smooth', category: 'exit', description: 'Softens out of focus.', patch: { exit: 'blurOut', exitDuration: 0.55, feel: 'cinematic' }, preview: 'blur' },
   { id: 'softDisappear', label: 'Soft Disappear', group: 'smooth', category: 'exit', description: 'Quiet exit.', patch: { exit: 'softDisappear', exitDuration: 0.6, feel: 'smooth' }, preview: 'fade' },
 
-  // —— Premium / product-demo packs ——
+  // Premium / product-demo packs
   { id: 'smoothZoom', label: 'Smooth Zoom', group: 'smooth', category: 'premium', description: 'Slow even push in.', patch: { entrance: 'fade', idle: 'smoothZoom', intensity: 1, feel: 'smooth' }, preview: 'zoom' },
   { id: 'cinematicZoom', label: 'Cinematic', group: 'cinematic', category: 'premium', description: 'Slow scale + pan.', patch: { entrance: 'blurIn', idle: 'cinematic', intensity: 1, feel: 'cinematic' }, preview: 'zoom' },
   { id: 'depth', label: 'Focus', group: 'cinematic', category: 'premium', description: 'Racks into sharp focus.', patch: { entrance: 'blurIn', entranceDuration: 1.0, idle: 'none', feel: 'cinematic' }, preview: 'blur' },
@@ -79,7 +79,7 @@ export const MOTION_PRESETS: MotionPreset[] = [
   { id: 'featureReveal', label: 'Feature Reveal', group: 'smooth', category: 'premium', description: 'Rise + soft hold.', patch: { entrance: 'floatIn', entranceDuration: 0.75, idle: 'highlight', intensity: 0.8, feel: 'smooth' }, preview: 'rise' },
   { id: 'quickZoom', label: 'Dynamic Focus', group: 'energetic', category: 'premium', description: 'Fast zoom that holds.', patch: { entrance: 'fade', entranceDuration: 0.25, idle: 'punchIn', intensity: 1.35, feel: 'snappy' }, preview: 'zoom' },
 
-  // —— Mobile / Android app screen ——
+  // Mobile / Android app screen
   { id: 'appRise', label: 'App Rise', group: 'smooth', category: 'premium', description: 'App screen rises in with a soft fade.', patch: { entrance: 'floatIn', entranceDuration: 0.8, exit: 'fade', intensity: 0.9, feel: 'smooth' }, preview: 'rise' },
   { id: 'smoothMobileZoom', label: 'Smooth Mobile Zoom', group: 'smooth', category: 'premium', description: 'Gentle zoom toward the app UI.', patch: { entrance: 'fade', idle: 'smoothZoom', intensity: 0.85, feel: 'smooth' }, preview: 'zoom' },
   { id: 'featurePush', label: 'Feature Push', group: 'cinematic', category: 'premium', description: 'Subtle push toward a feature.', patch: { entrance: 'fade', idle: 'slowPush', intensity: 0.75, feel: 'cinematic' }, preview: 'zoom' },
@@ -171,7 +171,7 @@ export function matchMotionPreset(motion: MotionSpec): string | null {
   return null;
 }
 
-/** Deterministic “Suggest Motion” — three presets by element type. */
+/** Deterministic "Suggest Motion": three presets by element type. */
 export function suggestMotion(layer: Layer): MotionPreset[] {
   const byId = (ids: string[]) =>
     ids.map((id) => MOTION_PRESETS.find((p) => p.id === id)!).filter(Boolean);

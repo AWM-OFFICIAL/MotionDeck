@@ -2,11 +2,11 @@
 
 **Record. Arrange. Animate. Done.**
 
-MotionDeck is a beginner-friendly desktop motion-design tool that turns a screen recording — recorded in the app or imported — into a polished product demo. Add tap markers, phone frames, camera focus, and motion presets on a simple timeline, then export an MP4. There is no keyframe editor to learn.
+MotionDeck turns a screen recording (captured in the app or imported) into a finished product demo. Add tap markers, phone frames, camera focus, and motion presets on a straightforward timeline, then export an MP4 without learning a full keyframe editor.
 
 Free and open source (MIT). Source: [github.com/AWM-OFFICIAL/MotionDeck](https://github.com/AWM-OFFICIAL/MotionDeck). Runs as a desktop app (Tauri) on Windows, macOS, and Linux, and in Chromium browsers. Recordings and projects stay on your machine.
 
-[User Guide](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Product page](https://wayystartechnologies.online/work/motiondeck) · Built by [WAYYSTAR Technologies](https://wayystartechnologies.online)
+[User guide](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Product page](https://wayystartechnologies.online/work/motiondeck) · Built by [WAYYSTAR Technologies](https://wayystartechnologies.online)
 
 ![MotionDeck: turn screen recordings into cinematic app demos](docs/assets/motiondeck-cover.jpg)
 
@@ -16,66 +16,58 @@ Free and open source (MIT). Source: [github.com/AWM-OFFICIAL/MotionDeck](https:/
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-0e7490)](https://github.com/AWM-OFFICIAL/MotionDeck/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-34d399)](LICENSE)
 
-Download the installer for your OS from the **[Latest GitHub Release](https://github.com/AWM-OFFICIAL/MotionDeck/releases/latest)**:
+Download the installer for your operating system from the [latest GitHub Release](https://github.com/AWM-OFFICIAL/MotionDeck/releases/latest):
 
-| Platform | Installer | Install / Setup |
+| Platform | Installer | Install and setup |
 | --- | --- | --- |
-| **Windows 10/11 (x64)** | `.exe` (NSIS) · `.msi` | Run the installer. Global cursor capture & WebCodecs MP4/WebM work out of the box. |
-| **macOS (Apple Silicon & Intel)** | `aarch64.dmg` · `x64.dmg` | Drag to **Applications**. Allow **Screen Recording** & **Accessibility** in System Settings → Privacy & Security. |
-| **Linux (x64)** | `.AppImage` · `.deb` · `.rpm` | `chmod +x *.AppImage` to run, or install the `.deb`/`.rpm` package. X11/XWayland for cursor tracking; pure Wayland works safely with manual focus points. |
-| **Browser (any OS)** | Chrome / Edge / Chromium | Run locally with `npm run dev` for full editing, screen capture with system audio, and MP4/WebM export. |
+| Windows 10/11 (x64) | `.exe` (NSIS), `.msi` | Run the installer. Global cursor capture and WebCodecs MP4/WebM export work out of the box. |
+| macOS (Apple Silicon and Intel) | `aarch64.dmg`, `x64.dmg` | Drag MotionDeck to Applications. Allow Screen Recording and Accessibility under System Settings > Privacy & Security. |
+| Linux (x64) | `.AppImage`, `.deb`, `.rpm` | Run `chmod +x *.AppImage` to launch, or install the `.deb`/`.rpm` package. Cursor tracking uses X11/XWayland; pure Wayland supports recording and manual focus points. |
+| Browser (any OS) | Chrome, Edge, Chromium | Run locally with `npm run dev` for editing, screen capture with system audio, and MP4/WebM export. |
 
-> **Publishing a new multi-OS GitHub Release:** push a version tag (`git tag v0.1.0 && git push origin v0.1.0`) and [release.yml](.github/workflows/release.yml) automatically builds and attaches Windows, macOS (Apple Silicon & Intel), and Linux installers to the release page.
+To publish a new multi-OS GitHub Release, push a version tag (`git tag v0.1.0 && git push origin v0.1.0`). [release.yml](.github/workflows/release.yml) builds and attaches Windows, macOS (Apple Silicon and Intel), and Linux installers.
 
-## What it does
+## Capabilities
 
-- Record a screen, window, or region, or import a video you already have.
-- Treat recorded and imported footage as the same kind of clip: move, crop, trim, animate, frame, and export it.
-- Crop an Android emulator recording down to the app screen and nest it in a phone frame.
-- Add entrance, emphasis, and camera motion without a keyframe timeline.
-- Preview and export through the same canvas compositor (MP4, WebM, or GIF).
+- Record a screen, window, or region, or import an existing video file.
+- Edit recorded and imported footage with the same clip tools: move, crop, trim, animate, frame, and export.
+- Crop an Android emulator recording to the app screen and nest it in a phone frame.
+- Apply entrance, emphasis, 3D tilt, color looks, masks, and camera motion without a keyframe timeline (or turn on Auto-Key when you want manual control).
+- Preview and export through the same canvas compositor (MP4, WebM, GIF, PNG, or JPG).
 
 ## Core workflow
 
-1. Create a project (or open the sample).
-2. Record inside MotionDeck, or import an MP4, MOV, or WebM.
-3. Select the clip. Drag, resize, crop, or press **A** to animate.
-4. Optional: **Crop App Screen**, add a phone frame, focus, text, and tap markers.
-5. Preview on the timeline, then export.
+1. Create a project, or open the built-in sample.
+2. Record inside MotionDeck, or import an MP4, MOV, or WebM file.
+3. Select the clip. Drag, resize, crop, or press `A` to animate.
+4. Optionally click **Crop App Screen**, add a phone frame, add focus points, or drop in tap markers.
+5. Preview on the canvas or timeline, then click **Export**.
 
 ## Supported platforms
 
 | Environment | Status |
 | --- | --- |
 | Windows 10/11 desktop (Tauri) | Supported. Global cursor capture, WebCodecs MP4/WebM export, and system FFmpeg detection. |
-| macOS 11+ desktop (Tauri, Apple Silicon & Intel) | Supported. Native `⌘` shortcuts, `Info.plist`/entitlements, Accessibility permission check, Homebrew FFmpeg lookup, and MP4 recording defaults. |
-| Linux desktop (Tauri, X11 / Wayland) | Supported. Panic-safe cursor capture (X11/XWayland), graceful Wayland fallback, `.deb`/`.rpm`/`AppImage` config, and clear WebKitGTK guidance. |
-| Browser (Chromium on Windows/macOS/Linux) | Supported. Full editing, import, preview, screen capture with system audio, and WebCodecs MP4/WebM export. Global cursor sampling is desktop-only. |
+| macOS 11+ desktop (Tauri, Apple Silicon and Intel) | Supported. Native `⌘` shortcuts, `Info.plist` and entitlements, Accessibility permission check, Homebrew FFmpeg lookup, and MP4 recording defaults. |
+| Linux desktop (Tauri, X11 and Wayland) | Supported. Panic-safe cursor capture on X11/XWayland, safe Wayland fallback, `.deb`/`.rpm`/`AppImage` packaging, and WebKitGTK export guidance. |
+| Browser (Chromium on Windows, macOS, and Linux) | Supported. Editing, import, preview, screen capture with system audio, and WebCodecs MP4/WebM export. Global cursor sampling is desktop-only. |
 
-Unusual containers (MKV, AVI, and similar) are converted in the app with ffmpeg.wasm, or with system FFmpeg when MotionDeck Desktop finds it. If conversion fails, export the file as MP4 (H.264 + AAC) from your capture tool.
+Unusual containers (MKV, AVI, and similar) convert in the app with ffmpeg.wasm, or with system FFmpeg when MotionDeck Desktop finds it. If conversion fails, export the file as MP4 (H.264 + AAC) from your capture tool.
 
 ## Install and run
 
-Requirements:
+You need Node.js 20 or newer. To build the desktop shell, install [Rust](https://rustup.rs/) and your platform's build tools:
 
-- Node.js 20 or newer
-- For the desktop shell: [Rust](https://rustup.rs/) and platform build tools:
-  - **Windows:** Visual Studio Build Tools with the *Desktop development with C++* workload.
-  - **macOS:** Xcode Command Line Tools (`xcode-select --install`). Optional: `brew install ffmpeg` (detected automatically even when launched from Finder). Grant **Screen Recording** and (for automatic click zooms) **Accessibility** permissions in **System Settings → Privacy & Security**.
-  - **Linux (Ubuntu/Debian):**
-    ```bash
-    sudo apt-get install libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libx11-dev libxdo-dev ffmpeg
-    ```
-  - **Linux (Fedora):**
-    ```bash
-    sudo dnf install webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel patchelf libX11-devel libxdo-devel ffmpeg
-    ```
-  - *Linux notes:* Global cursor tracking works on X11 (and X11/XWayland apps under Wayland+XWayland). Pure Wayland sessions still record and support manual focus points. Because Linux WebKitGTK may lack WebCodecs (`VideoEncoder`), GIF/PNG/JPG export works in-app; use Chrome/Chromium for MP4/WebM export if unavailable. If you hit blank-window DMA-BUF issues, run with `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
-- Optional: FFmpeg on `PATH` (or `/opt/homebrew/bin/ffmpeg` / `/usr/local/bin/ffmpeg` on macOS) for faster system-side conversion of unusual imports. Exports themselves use WebCodecs and do not require FFmpeg.
+| Platform | Prerequisites and notes |
+| --- | --- |
+| Windows | Visual Studio Build Tools with the Desktop development with C++ workload. Helper scripts: `scripts/run-desktop.bat` and `scripts/cargo-build.bat`. |
+| macOS | Xcode Command Line Tools (`xcode-select --install`). Optional: `brew install ffmpeg` (detected even when launched from Finder). Grant Screen Recording and Accessibility permissions under System Settings > Privacy & Security. Helper scripts: `scripts/run-desktop.sh` and `scripts/cargo-build.sh`. |
+| Linux (Ubuntu/Debian) | `sudo apt-get install libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libssl-dev libgtk-3-dev patchelf libx11-dev libxdo-dev ffmpeg`. Helper scripts: `scripts/run-desktop.sh` and `scripts/cargo-build.sh`. |
+| Linux (Fedora) | `sudo dnf install webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel patchelf libX11-devel libxdo-devel ffmpeg`. |
 
-Convenience desktop helper scripts:
-- Windows: `scripts/run-desktop.bat`, `scripts/cargo-build.bat`
-- macOS / Linux: `scripts/run-desktop.sh`, `scripts/cargo-build.sh`
+On Linux, global cursor tracking works on X11 and on X11/XWayland apps under Wayland+XWayland; pure Wayland sessions still record and support manual focus points. Because Linux `WebKitGTK` may omit WebCodecs (`VideoEncoder`), GIF, PNG, and JPG export work inside the desktop app, while Chrome or Chromium handles MP4 and WebM export. If you see a blank window from a DMA-BUF driver issue, launch with `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+
+FFmpeg on `PATH` (or `/opt/homebrew/bin/ffmpeg` and `/usr/local/bin/ffmpeg` on macOS) is optional and speeds up conversion of unusual imports. Exports use WebCodecs and do not need FFmpeg.
 
 ```bash
 npm install
@@ -84,20 +76,20 @@ npm run dev
 
 Open [http://localhost:1420](http://localhost:1420).
 
-Desktop shell:
+Run the desktop shell in development:
 
 ```bash
 npm run desktop
 ```
 
-Production frontend bundle (no dev server):
+Build the production frontend bundle:
 
 ```bash
 npm run build
 npm run preview
 ```
 
-Desktop installer / release binary:
+Build a desktop installer or release binary:
 
 ```bash
 npm run desktop:build
@@ -107,38 +99,32 @@ npm run desktop:build
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Vite dev server on port 1420 |
-| `npm run build` | Typecheck and production frontend bundle |
-| `npm run preview` | Serve the production bundle |
-| `npm run typecheck` | TypeScript project references |
-| `npm run test` | Vitest unit tests |
-| `npm run lint` | ESLint |
-| `npm run desktop` | Tauri development shell |
-| `npm run desktop:build` | Tauri production build |
-| `npm run validate:android-export` | Headless Android app-screen export check (needs Chrome or Edge) |
-| `npm run validate:recorded-export` | Same compositor check with a recorded-style clip |
+| `npm run dev` | Starts the Vite dev server on port 1420 |
+| `npm run build` | Typechecks and builds the production frontend bundle |
+| `npm run preview` | Serves the production bundle |
+| `npm run typecheck` | Runs TypeScript project references |
+| `npm run test` | Runs Vitest unit tests |
+| `npm run lint` | Runs ESLint |
+| `npm run desktop` | Starts the Tauri development shell |
+| `npm run desktop:build` | Builds the Tauri production package |
+| `npm run validate:android-export` | Runs the headless Android app-screen export check (requires Chrome or Edge) |
+| `npm run validate:recorded-export` | Runs the same compositor check with a recorded-style clip |
 | `npm run validate:stress-soak` | Builds 5- and 10-minute loop fixtures locally, then re-validates export |
 
 ## Export
 
-Exports are rendered in-process from the same scene graph as the editor preview.
-
-- **MP4** needs WebCodecs H.264 (`VideoEncoder`). Chromium and the desktop WebView provide this. If it is missing, use WebM or GIF.
-- **WebM** and **GIF** are fallbacks.
-- Audio is mixed from the clip when the file decodes. If mixdown fails, the video still exports and the app warns that audio was dropped.
+Exports render in-process from the same scene graph as the editor preview. MP4 requires WebCodecs H.264 (`VideoEncoder`), which Chromium and supported desktop WebViews provide. When WebCodecs is unavailable, use GIF, PNG, or JPG, or open MotionDeck in a Chromium browser. Audio is mixed from the clip when the file decodes; if mixdown fails, the video still exports and the app warns that audio was dropped.
 
 ## Known limitations
 
-- Imported files do not contain MotionDeck’s cursor stream. Use **Detect Taps** (then review the guesses), **Mark path**, or **Add Interaction**. Detection looks for local frame changes; it is not an OS cursor log.
-- App-screen tracking follows a template match. Low-confidence results should be corrected by hand. The crop is non-destructive.
-- In-app conversion is capped around 180 MB. Larger exotic files need system FFmpeg or a pre-converted MP4.
-- The desktop WebView’s content security policy is not locked down, so ffmpeg.wasm can load its core. Do not load untrusted remote pages in this window.
+- Imported files do not contain MotionDeck's cursor stream. Use **Detect Taps** (then review the guesses), **Mark path**, or **Add Interaction**. Detection scans for local frame changes rather than reading an OS cursor log.
+- App-screen tracking follows a template match, so review low-confidence results and adjust them by hand. The crop stays non-destructive.
+- In-app conversion caps around 180 MB. Larger unusual files need system FFmpeg or a pre-converted MP4.
+- The desktop WebView content security policy is open so ffmpeg.wasm can load its core. Do not load untrusted remote pages in this window.
 
 ## Architecture
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-Short version: one `VideoLayer` model, one compositor (`renderScene`) for preview and export, Zustand + Immer for the document, and OPFS (with an in-memory fallback) for media bytes.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). In short: one `VideoLayer` model, one compositor (`renderScene`) for preview and export, Zustand + Immer for the document, and OPFS (with an in-memory fallback) for media bytes.
 
 ## Contributing
 
@@ -146,7 +132,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY
 
 ## Credits
 
-MotionDeck is a [WAYYSTAR Technologies](https://wayystartechnologies.online) project. Learn more on the [MotionDeck product page](https://wayystartechnologies.online/work/motiondeck).
+MotionDeck is a [WAYYSTAR Technologies](https://wayystartechnologies.online) project. More details live on the [MotionDeck product page](https://wayystartechnologies.online/work/motiondeck).
 
 ## License
 

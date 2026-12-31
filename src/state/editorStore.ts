@@ -105,7 +105,7 @@ interface EditorActions {
   removeLayers: (ids: string[]) => void;
   duplicateLayer: (id: string) => void;
   reorderLayer: (id: string, delta: number) => void;
-  /** Absolute z-index move — `toIndex` is the destination index in scene.layers. */
+  /** Absolute z-index move: `toIndex` is the destination index in scene.layers. */
   moveLayerToIndex: (id: string, toIndex: number) => void;
   groupSelectedLayers: () => void;
   ungroupSelectedLayers: () => void;
@@ -145,7 +145,7 @@ interface EditorActions {
   removeAsset: (assetId: string) => void;
   /** Fill in width/height once a video actually decodes. Not undoable. */
   updateAssetDimensions: (assetId: string, width: number, height: number) => void;
-  /** Append pointer samples to a recording asset — browser fallback for native cursor capture. */
+  /** Append pointer samples to a recording asset (browser fallback for native cursor capture). */
   appendCursorSamples: (assetId: string, samples: CursorEvent[]) => void;
   /** Replace the cursor track (Detect Taps from imported video). */
   setCursorSamples: (
@@ -765,7 +765,7 @@ export const useEditor = create<EditorStore>((set, get) => ({
     set({ autoKey });
     if (autoKey) {
       get().showToast(
-        'Auto-Key on — scrub the timeline and move, scale, rotate, or fade to animate.',
+        'Auto-Key is on. Scrub the timeline and move, scale, rotate, or fade to animate.',
         'info',
       );
     }
@@ -858,7 +858,7 @@ export const useEditor = create<EditorStore>((set, get) => ({
     if (count > 0) {
       get().showToast(`Easy Ease applied to ${count} keyframe${count === 1 ? '' : 's'}.`, 'success');
     } else {
-      get().showToast('No keyframes yet — turn on Auto-Key or add keyframes first.', 'info');
+      get().showToast('No keyframes yet. Turn on Auto-Key or add keyframes first.', 'info');
     }
   },
 

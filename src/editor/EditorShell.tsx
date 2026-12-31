@@ -184,7 +184,7 @@ export function EditorShell({ onExit }: Props) {
         const clicks = result.metadata.cursor.filter((e) => e.down).length;
         if (result.metadata.cursorCaptured && clicks > 0) {
           showToast(
-            `Recording added. ${clicks} clicks captured — try Crop App Screen or Focus on Click.`,
+            `Recording added with ${clicks} captured clicks. Try Crop App Screen or Focus on Click.`,
             'success',
           );
         } else {
@@ -393,12 +393,12 @@ function QuickHint() {
 
   return (
     <div className="hairline-t flex h-[52px] shrink-0 items-center gap-2 overflow-x-auto bg-[var(--color-ink-850)] px-3">
-      <span className="shrink-0 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-500)]">
+      <span className="shrink-0 text-[11.5px] font-semibold text-[var(--color-ink-400)]">
         Layers
       </span>
       {scene.layers.length === 0 ? (
         <span className="text-[12px] text-[var(--color-ink-500)]">
-          Nothing here yet — record or import to begin.
+          Nothing here yet. Record or import to begin.
         </span>
       ) : (
         [...scene.layers].reverse().map((layer) => (

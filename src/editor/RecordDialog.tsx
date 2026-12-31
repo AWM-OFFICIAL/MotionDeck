@@ -174,7 +174,7 @@ export function RecordDialog({ open, onClose, onComplete }: Props) {
               ))}
             </div>
             <p className="mt-2 text-[11px] leading-relaxed text-[var(--color-ink-500)]">
-              Your operating system shows the picker next — choose the exact screen or window there.
+              Your operating system shows the picker next. Choose the exact screen or window there.
             </p>
           </div>
 
@@ -255,7 +255,7 @@ export function RecordDialog({ open, onClose, onComplete }: Props) {
                 <span className="block text-[11px] text-[var(--color-ink-500)]">
                   {caps?.systemAudio
                     ? 'Captures sound playing on your computer.'
-                    : 'Not supported on this platform — record a microphone instead.'}
+                    : 'Not supported on this platform; record a microphone instead.'}
                 </span>
               </span>
               <Toggle

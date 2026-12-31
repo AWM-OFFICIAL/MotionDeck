@@ -33,7 +33,7 @@ If you touch export, crop tracking, or the app-screen path, also run `npm run va
 ## Adding an animation preset
 
 1. Add the preset in `src/library/motionPresets.ts`.
-2. Make sure `src/core/animation.ts` already implements the entrance, idle, or exit id. If it does not, implement it there — the button must not be a label with no motion.
+2. Make sure `src/core/animation.ts` already implements the entrance, idle, or exit id. If it does not, implement it there; the button must not be a label with no motion.
 3. Cover the preset with a unit test if the motion math is new.
 
 ## Adding a template

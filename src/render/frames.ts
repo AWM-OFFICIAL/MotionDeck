@@ -174,7 +174,7 @@ const PHONE_ANDROID: FrameDefinition = {
   },
 };
 
-/** Flat bezel without punch-hole — generic Android chrome. */
+/** Flat bezel without punch-hole (generic Android chrome). */
 const PHONE_GENERIC: FrameDefinition = {
   ...PHONE_ANDROID,
   id: 'phoneGeneric',

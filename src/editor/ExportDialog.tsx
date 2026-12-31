@@ -197,7 +197,7 @@ export function ExportDialog({ open, onClose, pool }: Props) {
           </div>
           {progress.etaSeconds !== null && progress.etaSeconds > 1 && (
             <p className="mt-2 text-[11.5px] text-[var(--color-ink-500)]">
-              About {formatEta(progress.etaSeconds)} remaining. You can keep working — this window
+              About {formatEta(progress.etaSeconds)} remaining. You can keep working; this window
               stays responsive.
             </p>
           )}
@@ -219,7 +219,7 @@ export function ExportDialog({ open, onClose, pool }: Props) {
               <IconAlert size={16} className="mt-0.5 shrink-0 text-[var(--color-warn)]" />
               <p className="text-[11.5px] leading-relaxed text-[var(--color-ink-200)]">
                 {caps?.isDesktop && caps.platform === 'linux'
-                  ? `Video encoding (${settings.format.toUpperCase()}) requires WebCodecs, which Linux WebKitGTK does not support yet. Export as GIF, PNG, or JPG here — or open MotionDeck in Chrome/Chromium for MP4 & WebM.`
+                  ? `Video encoding (${settings.format.toUpperCase()}) requires WebCodecs, which Linux WebKitGTK does not support yet. Export as GIF, PNG, or JPG here, or open MotionDeck in Chrome/Chromium for MP4 and WebM.`
                   : `${settings.format.toUpperCase()} video encoding requires WebCodecs, which is unavailable in this environment. Export as GIF, PNG, or JPG, or open MotionDeck in a Chromium-based browser.`}
               </p>
             </div>
@@ -235,7 +235,7 @@ export function ExportDialog({ open, onClose, pool }: Props) {
           {duration > 600 && (
             <p className="text-[11px] leading-relaxed text-[var(--color-ink-400)]">
               This project is {Math.round(duration / 60)} minutes long. Export stays cancellable and
-              yields to the UI between frames — expect several minutes for a full render.
+              yields to the UI between frames. Expect several minutes for a full render.
             </p>
           )}
 
@@ -317,7 +317,7 @@ export function ExportDialog({ open, onClose, pool }: Props) {
                   <Select
                     value={settings.quality}
                     options={[
-                      { id: 'draft', label: 'Draft — fast' },
+                      { id: 'draft', label: 'Draft (fast)' },
                       { id: 'good', label: 'Good' },
                       { id: 'high', label: 'High' },
                     ]}

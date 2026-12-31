@@ -63,7 +63,7 @@ export function motionPathSamples(
   return out;
 }
 
-/** Peak spatial velocity (px/s) across samples — used to skip blur when still. */
+/** Peak spatial velocity (px/s) across samples; used to skip blur when still. */
 export function peakVelocity(samples: MotionSample[], shutter: number): number {
   if (samples.length < 2 || shutter <= 1e-4) return 0;
   let peak = 0;

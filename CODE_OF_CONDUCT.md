@@ -11,7 +11,7 @@ MotionDeck is maintained by WAYYSTAR Technologies. Discussion around the project
 ## Not acceptable
 
 - Harassment, slurs, or personal attacks
-- Publishing someone else’s private information
+- Publishing someone else's private information
 - Repeatedly filing the same demand after it has been declined
 
 Maintainers may hide or lock threads that break these rules. This is a short project policy, not a legal code.

@@ -248,7 +248,7 @@ function migrate(project: Project): Project {
   return project;
 }
 
-/** Every media key referenced by any known project — used to prune the vault. */
+/** Every media key referenced by any known project; used to prune the vault. */
 export async function collectReferencedMediaKeys(): Promise<Set<string>> {
   const keys = new Set<string>();
   for (const summary of listProjects()) {

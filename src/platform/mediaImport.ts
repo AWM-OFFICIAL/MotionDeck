@@ -2,7 +2,7 @@
  * Media probing and import.
  *
  * WebM produced by `MediaRecorder` has no duration in its header, so duration is
- * measured by seeking rather than trusted from metadata — otherwise every recording
+ * measured by seeking rather than trusted from metadata, otherwise every recording
  * would report `Infinity` and break the timeline.
  */
 
@@ -281,7 +281,7 @@ export async function importMedia(blob: Blob, opts: ImportOptions): Promise<Medi
   };
 }
 
-/** Sidecar for file imports — same shape as a capture, without cursor samples. */
+/** Sidecar for file imports (same shape as a capture, without cursor samples). */
 export function emptyImportRecording(opts: {
   width?: number;
   height?: number;
@@ -301,7 +301,7 @@ export function emptyImportRecording(opts: {
   };
 }
 
-/** User-facing source label — does not gate editor features. */
+/** User-facing source label; does not gate editor features. */
 export function mediaSourceLabel(asset: MediaAsset | undefined): 'Recorded' | 'Imported' | 'Video' {
   if (!asset) return 'Video';
   if (!asset.recording) return 'Video';

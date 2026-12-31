@@ -1,4 +1,4 @@
-/** First-launch screen — brand stage, not a form. */
+/** First-launch screen. */
 
 import { isTauri } from '../platform/env';
 import { Button, Spinner } from '../ui/primitives';
@@ -31,7 +31,7 @@ export function WelcomeScreen({
           <img
             src="/logo.png"
             alt="MotionDeck"
-            className="mx-auto h-[96px] w-auto max-w-[300px] object-contain drop-shadow-[0_0_40px_rgba(34,211,238,0.28)]"
+            className="mx-auto h-[96px] w-auto max-w-[300px] object-contain"
           />
 
           <h1 className="mt-8 font-display text-[clamp(1.65rem,3.5vw,2.15rem)] font-semibold leading-[1.15] tracking-[-0.035em] text-[var(--color-ink-50)]">
@@ -39,7 +39,7 @@ export function WelcomeScreen({
             <span className="block text-[var(--color-ink-300)]">without the learning curve.</span>
           </h1>
           <p className="mx-auto mt-3 max-w-[26rem] text-[14px] leading-relaxed text-[var(--color-ink-400)]">
-            Record your app, pick a look, export a polished demo — all on this computer.
+            Record your app, pick a look, and export a finished demo on this computer.
           </p>
 
           <div className="mt-9 space-y-2.5">
@@ -49,13 +49,13 @@ export function WelcomeScreen({
               className="md-cta inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-[12px] bg-[var(--color-accent)] text-[14px] font-semibold tracking-tight text-[#04222b] transition-transform duration-150 hover:scale-[1.015] active:scale-[0.99]"
             >
               <IconRecord size={17} />
-              Record My Screen
+              Record my screen
             </button>
             <Button size="lg" fullWidth icon={<IconTemplates size={16} />} onClick={onTemplates}>
-              Start With a Template
+              Start with a template
             </Button>
             <Button size="lg" fullWidth icon={<IconImport size={16} />} onClick={onImport}>
-              Import a Recording
+              Import a recording
             </Button>
           </div>
 
@@ -75,7 +75,7 @@ export function WelcomeScreen({
               className="inline-flex items-center gap-1.5 text-[12px] text-[var(--color-ink-300)] transition-colors hover:text-white"
             >
               <IconHelp size={13} />
-              How MotionDeck works — User Guide
+              Read the user guide
             </button>
           </div>
 

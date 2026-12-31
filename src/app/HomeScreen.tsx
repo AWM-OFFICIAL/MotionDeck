@@ -1,4 +1,4 @@
-/** Project home — brand-led studio lobby, not a card dashboard. */
+/** Project home: studio lobby and recent projects. */
 
 import { useState } from 'react';
 import clsx from 'clsx';
@@ -64,7 +64,7 @@ export function HomeScreen({ onOpen, onQuickStart, onBrowseTemplates, onOpenGuid
     <Atmosphere>
       <header className="flex h-16 shrink-0 items-center justify-between border-b border-white/[0.04] bg-[rgba(8,9,11,0.55)] px-7 backdrop-blur-xl lg:px-10">
         <div className="flex items-center gap-3">
-          <img src="/logo-mark.png" alt="" className="h-9 w-auto object-contain drop-shadow-[0_0_18px_rgba(34,211,238,0.35)]" />
+          <img src="/logo-mark.png" alt="" className="h-9 w-auto object-contain" />
           <span className="font-display text-[17px] font-semibold tracking-[-0.03em] text-[var(--color-ink-50)]">
             Motion<span className="text-[var(--color-accent)]">Deck</span>
           </span>
@@ -84,17 +84,14 @@ export function HomeScreen({ onOpen, onQuickStart, onBrowseTemplates, onOpenGuid
           {/* One composition: brand + line + primary CTA + studio preview */}
           <section className="animate-rise grid items-center gap-10 min-[1400px]:grid-cols-[minmax(0,1.05fr)_minmax(240px,0.9fr)] min-[1400px]:gap-12">
             <div className="max-w-[640px]">
-              <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-accent)]">
-                Motion graphics studio
-              </p>
-              <h1 className="font-display text-[clamp(2.1rem,4.2vw,3.35rem)] font-semibold leading-[1.05] tracking-[-0.045em] text-[var(--color-ink-50)]">
-                Screen recordings that look
-                <span className="block bg-gradient-to-r from-[var(--color-ink-50)] via-white to-[var(--color-accent)] bg-clip-text text-transparent">
-                  designed, not captured.
+              <h1 className="font-display text-[clamp(2.1rem,4.2vw,3.35rem)] font-semibold leading-[1.06] tracking-[-0.035em] text-[var(--color-ink-50)]">
+                Turn screen recordings
+                <span className="block text-[var(--color-ink-300)]">
+                  into finished product demos.
                 </span>
               </h1>
               <p className="mt-4 max-w-[34rem] text-[15px] leading-relaxed text-[var(--color-ink-300)]">
-                Record your app, pick a look, add motion — export a polished demo in minutes.
+                Record your app, pick a look, add motion, and export a finished demo in minutes.
               </p>
 
               <div className="relative z-10 mt-9 flex flex-wrap items-center gap-3">
@@ -104,12 +101,12 @@ export function HomeScreen({ onOpen, onQuickStart, onBrowseTemplates, onOpenGuid
                   className="md-cta group inline-flex h-12 items-center gap-2.5 rounded-[12px] bg-[var(--color-accent)] px-6 text-[14px] font-semibold tracking-tight text-[#04222b] transition-transform duration-150 hover:scale-[1.02] active:scale-[0.99]"
                 >
                   <IconRecord size={17} />
-                  Record Screen
+                  Record screen
                 </button>
                 <button
                   type="button"
                   onClick={onBrowseTemplates}
-                  className="inline-flex h-12 items-center gap-2 rounded-[12px] border border-white/10 bg-white/[0.04] px-5 text-[13.5px] font-medium text-[var(--color-ink-100)] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[0.07]"
+                  className="inline-flex h-12 items-center gap-2 rounded-[12px] border border-white/10 bg-white/[0.04] px-5 text-[13.5px] font-medium text-[var(--color-ink-100)] transition-colors hover:border-white/20 hover:bg-white/[0.07]"
                 >
                   <IconTemplates size={15} />
                   Templates
@@ -130,7 +127,7 @@ export function HomeScreen({ onOpen, onQuickStart, onBrowseTemplates, onOpenGuid
                   onClick={onQuickStart}
                   className="text-[var(--color-accent)] transition-opacity hover:opacity-80"
                 >
-                  Quick Edit — five questions
+                  Quick edit (5 questions)
                 </button>
                 <span className="text-[var(--color-ink-600)]">·</span>
                 <button
@@ -196,7 +193,7 @@ export function HomeScreen({ onOpen, onQuickStart, onBrowseTemplates, onOpenGuid
                       type="button"
                       disabled={busy}
                       onClick={() => void open(project)}
-                      className="relative block w-full overflow-hidden rounded-[14px] border border-white/[0.07] bg-[rgba(16,18,22,0.75)] text-left shadow-[0_20px_50px_rgba(0,0,0,0.35)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[rgba(34,211,238,0.35)] hover:shadow-[0_24px_60px_rgba(0,0,0,0.45),0_0_0_1px_rgba(34,211,238,0.12)] disabled:opacity-60"
+                      className="relative block w-full overflow-hidden rounded-[14px] border border-white/[0.07] bg-[rgba(16,18,22,0.75)] text-left shadow-[0_20px_50px_rgba(0,0,0,0.35)] transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[rgba(34,211,238,0.35)] hover:shadow-[0_24px_60px_rgba(0,0,0,0.45),0_0_0_1px_rgba(34,211,238,0.12)] disabled:opacity-60"
                     >
                       <span
                         className={clsx(
@@ -340,11 +337,10 @@ function formatRelative(timestamp: number): string {
   return new Date(timestamp).toLocaleDateString();
 }
 
-/** Decorative product stage — shows what MotionDeck makes without a real thumbnail. */
+/** Decorative product stage showing a sample MotionDeck composition. */
 function StudioPreview() {
   return (
     <div className="relative mx-auto hidden w-full max-w-[420px] md:block" aria-hidden>
-      <div className="absolute -inset-6 rounded-[28px] bg-[radial-gradient(circle_at_50%_40%,rgba(34,211,238,0.18),transparent_65%)] blur-xl" />
       <div className="md-float relative aspect-[4/3] overflow-hidden rounded-[20px] border border-white/10 bg-[#0e1116] shadow-[0_40px_80px_rgba(0,0,0,0.55)]">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_30%_20%,rgba(34,211,238,0.14),transparent_50%),linear-gradient(160deg,#12161d,#080a0d)]" />
         {/* Floating app window */}
@@ -368,7 +364,7 @@ function StudioPreview() {
         </div>
         {/* Cursor pip */}
         <span className="md-cursor absolute left-[58%] top-[52%] h-3 w-3 rounded-full bg-white shadow-[0_0_0_4px_rgba(34,211,238,0.35)]" />
-        <span className="absolute bottom-4 left-4 rounded-full border border-white/10 bg-black/40 px-2.5 py-1 text-[10px] font-medium tracking-wide text-white/70 backdrop-blur-md">
+        <span className="absolute bottom-4 left-4 rounded-full border border-white/10 bg-[#0c0d10]/85 px-2.5 py-1 text-[10px] font-medium tracking-wide text-white/70">
           Auto camera · Smooth cursor
         </span>
       </div>

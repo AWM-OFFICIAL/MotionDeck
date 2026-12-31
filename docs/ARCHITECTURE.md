@@ -6,8 +6,8 @@ MotionDeck edits a `Project` document. The canvas preview and the exporter both 
 
 `src/state/editorStore.ts` holds two kinds of data:
 
-- `project` — scenes, layers, assets, canvas size, export settings. This is undoable and autosaved.
-- UI state — playhead, selection, zoom, open panels. This is not part of the file.
+- `project`: scenes, layers, assets, canvas size, export settings. This is undoable and autosaved.
+- UI state: playhead, selection, zoom, open panels. This is not part of the file.
 
 Undo uses Immer patches in `src/state/history.ts`. Dragging passes `transient: true` so a gesture becomes one history entry.
 
@@ -27,7 +27,7 @@ Layers share `BaseLayer`: transform, opacity, motion, keyframes, lock, visibilit
 
 Kinds: `video`, `image`, `audio`, `text`, `shape`, `callout`, `frame`.
 
-`attachToLayerId` keeps an overlay in the parent video’s space while the parent moves, scales, rotates, or is nested in a phone frame (`src/core/frameNest.ts`, `src/render/compositor.ts`).
+`attachToLayerId` keeps an overlay in the parent video's space while the parent moves, scales, rotates, or is nested in a phone frame (`src/core/frameNest.ts`, `src/render/compositor.ts`).
 
 ## Animation
 
@@ -63,4 +63,4 @@ A `FrameLayer` can nest its linked app-screen video. The frame and the video are
 
 ## Templates
 
-`src/library/templates.ts` clones scene structure and applies it to the current document. The sample project is `src/library/sampleProject.ts` and is generated in memory; it does not point at a developer’s disk path.
+`src/library/templates.ts` clones scene structure and applies it to the current document. The sample project is `src/library/sampleProject.ts` and is generated in memory; it does not point at a developer's disk path.

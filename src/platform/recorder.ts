@@ -176,7 +176,7 @@ export class ScreenRecorder {
         video: {
           frameRate: { ideal: options.fps, max: options.fps },
           ...(height ? { height: { ideal: height } } : {}),
-          // A hint only — the OS picker always has the final say.
+          // Hint only: the OS picker always has the final say.
           displaySurface: options.source === 'window' ? 'window' : 'monitor',
         } as MediaTrackConstraints,
         audio: options.systemAudio,

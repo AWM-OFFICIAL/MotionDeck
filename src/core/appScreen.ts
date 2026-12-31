@@ -1,5 +1,5 @@
 /**
- * Android App Screen — non-destructive crop helpers, detection, and shape presets.
+ * Android App Screen: non-destructive crop helpers, detection, and shape presets.
  *
  * The source video is never rewritten. Crop lives on VideoLayer.crop as normalised
  * source coordinates; appScreen metadata describes how the user arrived there.
@@ -149,7 +149,7 @@ export interface DetectedAppScreen {
 
 /**
  * Detect a portrait mobile display inside an emulator recording frame.
- * Uses a background-vs-content scan — no ML, works offline.
+ * Uses a background-vs-content scan (no ML, works offline).
  */
 export function detectAppScreenFromImageData(data: ImageData): DetectedAppScreen | null {
   const { width: w, height: h, data: px } = data;
@@ -213,14 +213,14 @@ export function detectAppScreenFromImageData(data: ImageData): DetectedAppScreen
         crop: normalizeCrop({ x: 0.01, y: 0.01, width: 0.98, height: 0.98 }),
         confidence: 0.8,
         aspect: w / h,
-        reason: 'Portrait recording with no emulator chrome — using the full display.',
+        reason: 'Portrait recording with no emulator chrome; using the full display.',
       };
     }
     return {
       crop: centeredAspectCrop(APP_SCREEN_ASPECTS.androidPortrait),
       confidence: 0.25,
       aspect: APP_SCREEN_ASPECTS.androidPortrait,
-      reason: 'No strong screen boundary — suggested a centred Android portrait crop.',
+      reason: 'No strong screen boundary found; suggested a centred Android portrait crop.',
     };
   }
 
@@ -230,7 +230,7 @@ export function detectAppScreenFromImageData(data: ImageData): DetectedAppScreen
   let right = activeCols[activeCols.length - 1];
 
   // Only shrink chrome strips when the active region looks like a large window
-  // with a denser phone inside — NOT when the frame is already a full-bleed
+  // with a denser phone inside, not when the frame is already a full-bleed
   // portrait app recording (densest-span would collapse onto a bright column).
   const activeW = right - left;
   const activeH = bottom - top;
@@ -269,7 +269,7 @@ export function detectAppScreenFromImageData(data: ImageData): DetectedAppScreen
     };
     const rowSpan = densestSpan(rowScore, top, bottom, step);
     const colSpan = densestSpan(colScore, left, right, step);
-    // Reject densest spans that collapse more than ~35% — prefer the outer bound.
+    // Reject densest spans that collapse more than ~35%; prefer the outer bound.
     if ((colSpan.end - colSpan.start) / Math.max(activeW, 1) > 0.65) {
       left = colSpan.start;
       right = colSpan.end;
@@ -347,10 +347,10 @@ export function detectAppScreenFromImageData(data: ImageData): DetectedAppScreen
     confidence,
     aspect: crop.width / Math.max(crop.height, 1e-6),
     reason: alreadyPortraitApp
-      ? 'Recording looks like a full-bleed app screen — crop covers the display.'
+      ? 'Recording looks like a full-bleed app screen; crop covers the display.'
       : portrait
         ? 'Detected a portrait app display inside the recording.'
-        : 'Detected content region — adjust if the emulator chrome is still visible.',
+        : 'Detected content region. Adjust if the emulator chrome is still visible.',
   };
 }
 

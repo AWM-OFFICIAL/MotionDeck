@@ -74,7 +74,7 @@ function selectPeaks(scores: DiffScore[], opts: { maxTaps?: number; minGap?: num
   return events;
 }
 
-/** Core detector — works on pre-sampled grayscale frames (unit-testable). */
+/** Core detector: works on pre-sampled grayscale frames (unit-testable). */
 export function detectTapsFromGrayFrames(
   frames: { t: number; gray: Float32Array; width: number; height: number }[],
   crop: Rect = FULL,
@@ -140,7 +140,7 @@ function scoreFrameDiff(
 
   if (count === 0) return null;
   const mean = sum / count;
-  // Global cut: most of the crop changed — not a tap.
+  // Global cut: most of the crop changed, so this is not a tap.
   if (mean > 0.14) return null;
   // Quiet frame.
   if (mean < 0.004 && max < 0.12) return null;

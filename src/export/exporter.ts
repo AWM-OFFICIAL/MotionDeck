@@ -231,7 +231,7 @@ export async function runExport(options: ExportJobOptions): Promise<ExportResult
     audioBuffer = await renderAudioMix(project, scenes, totalDuration);
   } catch (err) {
     console.warn('[MotionDeck] audio mixdown failed, exporting silent video', err);
-    warning = 'Audio mixdown failed — exported video without audio.';
+    warning = 'Audio mixdown failed. Exported video without audio.';
   }
   if (signal?.aborted) throw new ExportError('Export cancelled.', 'Start the export again when you are ready.');
 
@@ -248,14 +248,14 @@ export async function runExport(options: ExportJobOptions): Promise<ExportResult
       });
       hasAudio = Boolean(support.supported);
       if (!hasAudio) {
-        warning = 'Audio could not be encoded in this environment — exported video without audio.';
+        warning = 'Audio could not be encoded in this environment. Exported video without audio.';
       }
     } catch {
       hasAudio = false;
-      warning = 'Audio could not be encoded in this environment — exported video without audio.';
+      warning = 'Audio could not be encoded in this environment. Exported video without audio.';
     }
   } else if (audioBuffer !== null) {
-    warning = 'Audio encoding is unavailable in this environment — exported video without audio.';
+    warning = 'Audio encoding is unavailable in this environment. Exported video without audio.';
   }
 
   const webmMuxerCodec = codec.startsWith('vp8') ? ('V_VP8' as const) : ('V_VP9' as const);

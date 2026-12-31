@@ -1,5 +1,5 @@
 /**
- * "Make It Beautiful" — one-click composition.
+ * "Make It Beautiful": one-click composition.
  *
  * Inspects the footage (aspect ratio, length, whether cursor data exists) and picks a
  * composition that suits it, rather than applying a fixed look. This is the feature
@@ -25,7 +25,7 @@ const MESH_STAGE: BackgroundSpec = {
 };
 
 /**
- * Chooses and applies the composition. Pure — returns a new layer rather than
+ * Chooses and applies the composition. Pure: returns a new layer rather than
  * mutating, so the caller controls the history entry.
  */
 export function autoDesign(
@@ -75,7 +75,7 @@ export function autoDesign(
 
   /* -------------------------------------------------------- background */
 
-  // Calm stage — a loud mesh behind an invisible entrance frame looks like a
+  // Calm stage: a loud mesh behind an invisible entrance frame looks like a
   // broken glow. Portrait phone recordings get a soft dark wash instead.
   const background: BackgroundSpec = portraitSource
     ? { type: 'gradient', from: '#151B24', to: '#0B0F14', angle: 160 }
@@ -152,10 +152,10 @@ export function autoDesign(
     };
     notes.push('Smoothed the cursor and added click ripples');
   } else {
-    // Without a cursor log there is nothing to draw — keep controls ready for Mark path.
+    // Without a cursor log there is nothing to draw; keep controls ready for Mark path.
     next.cursor = { ...next.cursor, style: 'hidden' };
     if ((asset?.recording?.cursor.length ?? 0) === 0) {
-      notes.push('No click data — use Mark path or Pick point to add focus and taps');
+      notes.push('No click data yet. Use Mark path or Pick point to add focus and taps.');
     }
   }
 

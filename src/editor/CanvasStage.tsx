@@ -1,5 +1,5 @@
 /**
- * The preview canvas — the centre of the application.
+ * The preview canvas: the centre of the application.
  *
  * Rendering is driven by a single rAF loop that reads the store imperatively, so
  * dragging the playhead or a layer never triggers a React render of this component's

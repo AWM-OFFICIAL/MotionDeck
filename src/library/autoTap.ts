@@ -1,5 +1,5 @@
 /**
- * Auto Tap packs — generate editable tap overlays + optional focus from click data.
+ * Auto Tap packs: generate editable tap overlays and optional focus from click data.
  */
 
 import { createCalloutLayer, defaultMotion } from '../core/defaults';

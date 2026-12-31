@@ -406,7 +406,7 @@ function drawLayer(
     ctx.restore();
   };
 
-  // Optical motion blur along the transform path (skip text — kept readable).
+  // Optical motion blur along the transform path (skip text to keep it readable).
   if (!options.reducedMotion && shouldMotionBlur(layer) && layer.type !== 'frame') {
     const level = layer.motionBlur!;
     const cfg = motionBlurConfig(level)!;
@@ -497,7 +497,7 @@ function drawVideoLayer(
   let frame = getFrame(layer.frame.kind);
 
   if (nestScreen) {
-    // Nested into a Phone Frame — fill the host screenRect exactly.
+    // Nested into a Phone Frame: fill the host screenRect exactly.
     screenW = nestScreen.w;
     screenH = nestScreen.h;
     screenX = -nestScreen.w / 2;
@@ -591,7 +591,7 @@ function drawVideoLayer(
     const sx = clamp(cropX + cam.x * cropW - viewW / 2, 0, Math.max(0, iw - viewW));
     const sy = clamp(cropY + cam.y * cropH - viewH / 2, 0, Math.max(0, ih - viewH));
 
-    // Optical camera motion blur — samples along zoom/pan shutter path.
+    // Optical camera motion blur: samples along zoom/pan shutter path.
     const blurLevel = layer.motionBlur;
     const camCfg = motionBlurConfig(blurLevel);
     if (camCfg && !options.reducedMotion && (cam.zoom > 1.01 || blurLevel === 'high')) {

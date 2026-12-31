@@ -210,20 +210,20 @@ function CreatePanel({ onRecord }: { onRecord: () => void }) {
       <PanelSection title="How it works">
         <ol className="mb-3 space-y-2.5 text-[11.5px] leading-relaxed text-[var(--color-ink-400)]">
           <li>
-            <span className="font-medium text-[var(--color-ink-200)]">1. Record</span> — capture your
+            <span className="font-medium text-[var(--color-ink-200)]">1. Record:</span> capture your
             screen or import a video.
           </li>
           <li>
-            <span className="font-medium text-[var(--color-ink-200)]">2. Arrange</span> — drag on the
+            <span className="font-medium text-[var(--color-ink-200)]">2. Arrange:</span> drag on the
             canvas; resize with corner handles.
           </li>
           <li>
-            <span className="font-medium text-[var(--color-ink-200)]">3. Animate</span> — select
+            <span className="font-medium text-[var(--color-ink-200)]">3. Animate:</span> select
             something and press <kbd className="rounded bg-white/10 px-1">A</kbd> for presets.
           </li>
           <li>
-            <span className="font-medium text-[var(--color-ink-200)]">4. Export</span> — preview with
-            Space, then Export.
+            <span className="font-medium text-[var(--color-ink-200)]">4. Export:</span> preview with
+            Space, then click Export.
           </li>
         </ol>
         <button
@@ -286,7 +286,7 @@ function TemplatesPanel() {
     showToast(
       hadFootage
         ? `Applied ${template.name} to your recording.`
-        : `${template.name} is ready — record or import to fill it.`,
+        : `${template.name} is ready. Record or import to fill it.`,
       'success',
     );
   };
@@ -386,7 +386,7 @@ function TemplateCard({
           }}
         >
           <div
-            className="absolute inset-x-[10%] top-[12%] h-[8%] rounded-full opacity-70 transition-all duration-700"
+            className="absolute inset-x-[10%] top-[12%] h-[8%] rounded-full opacity-70 transition-[width,opacity] duration-700"
             style={{
               background: template.accent,
               width: hovered ? '48%' : '28%',
@@ -413,7 +413,7 @@ function TemplateCard({
 
         {/* Cursor pip that drifts on hover */}
         <span
-          className="absolute h-2 w-2 rounded-full bg-white shadow transition-all duration-[1100ms] ease-out"
+          className="absolute h-2 w-2 rounded-full bg-white shadow transition-[left,top,opacity] duration-[1100ms] ease-out"
           style={{
             left: hovered && !reduced ? '62%' : '38%',
             top: hovered && !reduced ? '48%' : '58%',
@@ -684,7 +684,7 @@ function ElementsPanel() {
 
           <PanelSection title="Video tools">
             <p className="text-[11.5px] leading-relaxed text-[var(--color-ink-400)]">
-              Select any video clip — recorded or imported — then use{' '}
+              Select any video clip (recorded or imported), then use{' '}
               <span className="text-[var(--color-ink-200)]">Animate</span>,{' '}
               <span className="text-[var(--color-ink-200)]">Crop App Screen</span>,{' '}
               <span className="text-[var(--color-ink-200)]">Cursor</span>, or{' '}

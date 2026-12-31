@@ -1,5 +1,5 @@
 /**
- * Animate library — visual preset picker for beginners.
+ * Animate library: visual preset picker for beginners.
  * Hover previews a lightweight CSS animation; Apply writes a real MotionSpec.
  */
 
@@ -78,7 +78,7 @@ export function AnimateDialog({ open, layer, onClose }: Props) {
       open={open && layer !== null}
       onClose={onClose}
       title="Animate"
-      description={layer ? `Choose a motion for “${layer.name}”.` : undefined}
+      description={layer ? `Choose a motion for "${layer.name}".` : undefined}
       width={640}
       footer={
         <Button onClick={onClose}>Close</Button>
@@ -108,7 +108,7 @@ export function AnimateDialog({ open, layer, onClose }: Props) {
             return (
               <div
                 key={preset.id}
-                className="group relative overflow-hidden rounded-[12px] border border-white/10 bg-white/[0.03] transition-all hover:border-[rgba(34,211,238,0.45)] hover:bg-white/[0.05] focus-within:border-[rgba(34,211,238,0.5)]"
+                className="group relative overflow-hidden rounded-[12px] border border-white/10 bg-white/[0.03] transition-colors hover:border-[rgba(34,211,238,0.45)] hover:bg-white/[0.05] focus-within:border-[rgba(34,211,238,0.5)]"
               >
                 <button
                   type="button"
@@ -149,14 +149,14 @@ export function AnimateDialog({ open, layer, onClose }: Props) {
           })}
           {presets.length === 0 && (
             <p className="col-span-full py-6 text-center text-[12.5px] text-[var(--color-ink-400)]">
-              Nothing here yet — apply a few presets to fill Recent and Favorites.
+              Nothing here yet. Apply a few presets to fill Recent and Favorites.
             </p>
           )}
         </div>
 
         <div className="grid gap-3 border-t border-white/8 pt-3 sm:grid-cols-2">
           <div>
-            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-500)]">
+            <p className="mb-1.5 text-[11.5px] font-semibold text-[var(--color-ink-300)]">
               Duration
             </p>
             <div className="flex flex-wrap gap-1">
@@ -178,7 +178,7 @@ export function AnimateDialog({ open, layer, onClose }: Props) {
             </div>
           </div>
           <div>
-            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-500)]">
+            <p className="mb-1.5 text-[11.5px] font-semibold text-[var(--color-ink-300)]">
               Easing
             </p>
             <Segmented

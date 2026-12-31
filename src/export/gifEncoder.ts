@@ -72,7 +72,7 @@ function quantize(pixels: Uint8ClampedArray, maxColors: number): { palette: numb
 }
 
 function nearest(palette: number[][], lookup: Map<number, number>, r: number, g: number, b: number): number {
-  // Quantise the cache key to 5 bits per channel — imperceptible, big speedup.
+  // Quantise the cache key to 5 bits per channel for a fast lookup with negligible loss.
   const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
   const hit = lookup.get(key);
   if (hit !== undefined) return hit;

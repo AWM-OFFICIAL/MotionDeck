@@ -1,4 +1,4 @@
-/** Line icons drawn at a 24px grid with a 1.7 stroke — one consistent family. */
+/** Line icons drawn on a 24px grid with a 1.7 stroke. */
 
 import type { SVGProps } from 'react';
 
@@ -233,13 +233,6 @@ export const IconScenes = (p: P) => (
 export const IconAudio = (p: P) => (
   <Svg {...p}>
     <path d="M4 10v4M8 7v10M12 4.5v15M16 8v8M20 10.5v3" />
-  </Svg>
-);
-
-export const IconSparkle = (p: P) => (
-  <Svg {...p}>
-    <path d="M12 3.5 13.9 9l5.6 2-5.6 2-1.9 5.5L10.1 13 4.5 11l5.6-2z" />
-    <path d="M18.5 3.5v3M20 5h-3" />
   </Svg>
 );
 

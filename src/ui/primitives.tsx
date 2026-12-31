@@ -490,7 +490,7 @@ export function Chip({
       title={title}
       onClick={onClick}
       className={clsx(
-        'rounded-[7px] border px-2.5 py-1.5 text-[12px] font-medium transition-all duration-100',
+        'rounded-[7px] border px-2.5 py-1.5 text-[12px] font-medium transition-colors duration-100',
         active
           ? 'border-[rgba(34,211,238,0.5)] bg-[rgba(34,211,238,0.12)] text-[var(--color-accent)]'
           : 'border-[var(--color-ink-700)] bg-[var(--color-ink-850)] text-[var(--color-ink-200)] hover:border-[var(--color-ink-500)] hover:text-[var(--color-ink-50)]',
@@ -673,7 +673,7 @@ export function PanelSection({ title, children, action }: { title: string; child
   return (
     <section className="px-3.5 py-3">
       <header className="mb-2.5 flex items-center justify-between">
-        <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-400)]">
+        <h3 className="text-[11.5px] font-semibold text-[var(--color-ink-300)]">
           {title}
         </h3>
         {action}

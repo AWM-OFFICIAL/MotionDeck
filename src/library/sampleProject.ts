@@ -1,8 +1,8 @@
 /**
  * Bundled demo project.
  *
- * Generates a short synthetic "app recording" on a canvas — a fake dashboard with a
- * pointer moving between two buttons — and builds a full composition around it. That
+ * Generates a short synthetic "app recording" on a canvas (a fake dashboard with a
+ * pointer moving between two buttons) and builds a full composition around it. That
  * makes every feature (camera focus from clicks, cursor effects, text animation,
  * transitions) explorable on first launch without the user recording anything.
  *

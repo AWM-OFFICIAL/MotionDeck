@@ -228,7 +228,7 @@ export function Timeline() {
     <div className="flex min-h-0 flex-1 flex-col bg-[var(--color-ink-850)]">
       {/* toolbar */}
       <div className="hairline-b flex h-9 shrink-0 items-center gap-1 px-2.5">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-400)]">
+        <span className="text-[11.5px] font-semibold text-[var(--color-ink-300)]">
           Timeline
         </span>
         <div className="mx-2 h-4 w-px bg-[var(--color-ink-700)]" />
@@ -262,7 +262,7 @@ export function Timeline() {
             <span
               className={clsx(
                 'h-2 w-2 rounded-full',
-                autoKey ? 'animate-pulse-rec bg-[var(--color-danger)]' : 'bg-[var(--color-ink-500)]',
+                autoKey ? 'bg-[var(--color-danger)]' : 'bg-[var(--color-ink-500)]',
               )}
             />
             Auto-Key
@@ -583,7 +583,7 @@ function Clip({
         track.map((kf) => (
           <Tooltip
             key={kf.id}
-            content={`${property} · ${kf.time.toFixed(2)}s (${kf.easing}) — drag to retime, double-click to remove`}
+            content={`${property} · ${kf.time.toFixed(2)}s (${kf.easing}): drag to retime, double-click to remove`}
           >
             <button
               type="button"

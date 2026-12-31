@@ -1,5 +1,5 @@
 /**
- * Canvas snap guides — centre, edges, and peer layer centres.
+ * Canvas snap guides for centre, edges, and peer layer centres.
  * Pure helpers so the drag loop never re-renders React for geometry.
  */
 

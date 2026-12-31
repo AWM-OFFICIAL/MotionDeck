@@ -1,5 +1,5 @@
 /**
- * Crop tracking — samples the recording and follows the app-screen region over time.
+ * Crop tracking: samples the recording and follows the app-screen region over time.
  *
  * Practical approach (not ML): template-match a downscaled patch of the initial crop
  * inside a search window around the previous position. Manual keyframes always win.

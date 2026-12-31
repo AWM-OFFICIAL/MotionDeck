@@ -62,7 +62,7 @@ export function SceneStrip() {
             onClick={() => setActive(index)}
             aria-current={index === activeIndex}
             className={clsx(
-              'flex h-[54px] w-[104px] flex-col justify-end overflow-hidden rounded-[8px] border p-1.5 text-left transition-all duration-120',
+              'flex h-[54px] w-[104px] flex-col justify-end overflow-hidden rounded-[8px] border p-1.5 text-left transition-[border-color,box-shadow] duration-120',
               dragOverIndex === index
                 ? 'border-[var(--color-accent)] ring-2 ring-[var(--color-accent)]/40'
                 : index === activeIndex

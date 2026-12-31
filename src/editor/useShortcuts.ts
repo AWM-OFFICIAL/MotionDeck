@@ -84,7 +84,7 @@ export function useShortcuts({ onExport, onRecord }: ShortcutHandlers) {
           break;
         case 'v':
         case 'V':
-          // Select tool — already the default; clear special modes via event.
+          // Select tool (default); clear special modes via event.
           window.dispatchEvent(new CustomEvent('motiondeck:select-tool'));
           break;
         case 't':

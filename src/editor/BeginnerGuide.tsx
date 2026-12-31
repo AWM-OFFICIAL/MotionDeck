@@ -1,5 +1,5 @@
 /**
- * Beginner guides — how to use MotionDeck without reading a manual.
+ * Beginner guides for MotionDeck.
  *
  * Three surfaces:
  *  1. Help dialog (accessible from Welcome, Home, Top Bar, and ?)
@@ -16,8 +16,8 @@ import {
   IconCheck,
   IconHelp,
   IconImport,
+  IconKeyframe,
   IconRecord,
-  IconSparkle,
   IconTemplates,
   IconText,
 } from '../ui/icons';
@@ -39,7 +39,7 @@ export const WORKFLOW_STEPS = [
   {
     id: 'animate',
     title: 'Animate in one click',
-    body: 'Press A to open the Animate library. Pick Fade, Rise, or Smooth Zoom — no keyframes needed.',
+    body: 'Press A to open the Animate library. Pick Fade, Rise, or Smooth Zoom with no keyframes needed.',
   },
   {
     id: 'preview',
@@ -59,7 +59,7 @@ const WORKSPACE_ZONES = [
   },
   {
     title: 'Right Inspector',
-    body: 'Shows controls for whatever is selected — or scene background & transitions when nothing is selected. Start at the top with one-click actions.',
+    body: 'Shows controls for whatever is selected, or scene background and transitions when nothing is selected. Start at the top with one-click actions.',
   },
   {
     title: 'Quick vs Advanced Mode',
@@ -118,14 +118,14 @@ export const HOW_TO: { title: string; steps: string[] }[] = [
       'Record your browser window or import a site walkthrough (use Crop App Screen → 16:9 Website if needed).',
       'Open Templates → Website Showcases and pick Website Hero Tour, Light Studio, Click-Through, Launch Reel, or Laptop Site Scroll.',
       'Edit the Address bar URL in the Inspector to display your website name.',
-      'Open Taps & Interactions → Website Clicks to add auto-detected click ripples, highlights, and zooms — or add Cursor Click / Click Ripple from Elements → Callouts.',
+      'Open Taps & Interactions → Website Clicks to add auto-detected click ripples, highlights, and zooms, or add Cursor Click / Click Ripple from Elements → Callouts.',
       'Under Cursor, choose Web Hand style and Spark Burst click effects.',
     ],
   },
   {
     title: 'Use After Effects-style tools without the complexity',
     steps: [
-      'Turn on Auto-Key in Transform or the Timeline toolbar, scrub forward, and move/scale/rotate — MotionDeck writes keyframes automatically.',
+      'Turn on Auto-Key in Transform or the Timeline toolbar, scrub forward, and move, scale, or rotate to record keyframes automatically.',
       'Press F9 (or Easy Ease) to smooth selected keyframes, and drag yellow diamonds on the Timeline to retime them.',
       'Open Transform → 3D Tilt for Hero Left, Hero Right, Pitch Back, or Isometric perspective, or switch Blend mode (Screen, Multiply, Overlay).',
       'Open Effects & Looks for one-click Color Looks (Studio Vivid, Warm Film, Noir B&W), sliders, and Circle/Pill/Arch/Diamond masks.',
@@ -146,9 +146,9 @@ export const HOW_TO: { title: string; steps: string[] }[] = [
     steps: [
       'Record or import your emulator session.',
       'Select the recording, then click Crop App Screen in the Inspector.',
-      'Review the detected phone display — drag handles if needed and toggle Original / App Screen to check.',
+      'Review the detected phone display. Drag handles if needed and toggle Original / App Screen to check.',
       'Click Apply Crop. The Android App Screen panel appears with Phone Frames, Auto Tap, Shadows, and App Motion.',
-      'Your original file stays untouched — click Restore Original anytime.',
+      'Your original file stays untouched. Click Restore Original anytime.',
     ],
   },
   {
@@ -175,13 +175,13 @@ export const HOW_TO: { title: string; steps: string[] }[] = [
       'Select any layer on the canvas or in Elements → Layers.',
       'Click Animate (or press A).',
       'Browse Suggested, Entrance, Emphasis, Exit, or Premium.',
-      'Hover any card to preview, then click to apply — or drag it directly onto a canvas element.',
+      'Hover any card to preview, then click to apply (or drag it directly onto a canvas element).',
     ],
   },
   {
     title: 'Move, resize & snap on the canvas',
     steps: [
-      'Click any element to select it — cyan guides appear when aligned to center or other layers.',
+      'Click any element to select it. Cyan guides appear when aligned to center or other layers.',
       'Drag corners to resize. Drag the circle handle above to rotate.',
       'Hold Shift while dragging to lock horizontal/vertical movement or snap rotation to 15°.',
       `Hold ${formatShortcut('Ctrl')} while dragging to turn off snapping temporarily, or press 0 to fit the canvas.`,
@@ -196,7 +196,7 @@ export const HOW_TO: { title: string; steps: string[] }[] = [
     ],
   },
   {
-    title: 'Export a crisp MP4, WebM, GIF, or still',
+    title: 'Export an MP4, WebM, GIF, or still',
     steps: [
       `Click Export in the top right (or press ${formatShortcut('Ctrl + E')}).`,
       'Choose MP4 for sharing anywhere, WebM for web, GIF for short silent loops, or PNG/JPG for a frame at the playhead.',
@@ -302,7 +302,7 @@ export function BeginnerGuideDialog({
 
           {(onRecord || onImport || onTemplates) && (
             <div className="border-t border-white/8 pt-3.5">
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-ink-400)]">
+              <p className="mb-2 text-[12px] font-semibold text-[var(--color-ink-300)]">
                 Jump right in
               </p>
               <div className="flex flex-wrap gap-2">
@@ -399,7 +399,7 @@ export function BeginnerGuideDialog({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {SHORTCUT_GROUPS.map((group) => (
             <div key={group.title}>
-              <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-ink-400)]">
+              <p className="mb-2 text-[11.5px] font-semibold text-[var(--color-ink-300)]">
                 {group.title}
               </p>
               <ul className="space-y-1.5">
@@ -543,15 +543,11 @@ export function CanvasEmptyGuide({ onRecord, onImport, onOpenGuide }: EmptyGuide
   return (
     <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
       <div className="pointer-events-auto w-full max-w-[420px] rounded-[14px] border border-white/10 bg-[var(--color-ink-850)]/95 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)] backdrop-blur-md">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-accent)]">
-          Getting started
-        </p>
-        <h3 className="mt-1.5 text-[17px] font-semibold tracking-tight text-[var(--color-ink-50)]">
+        <h3 className="text-[17px] font-semibold tracking-tight text-[var(--color-ink-50)]">
           Record. Arrange. Animate. Done.
         </h3>
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-[var(--color-ink-300)]">
-          This canvas is empty. Add a screen recording, then drag and animate it — no keyframes
-          required.
+          This canvas is empty. Add a screen recording, then drag and animate it without keyframes.
         </p>
 
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -566,7 +562,7 @@ export function CanvasEmptyGuide({ onRecord, onImport, onOpenGuide }: EmptyGuide
         <ul className="mt-4 space-y-2 border-t border-white/8 pt-3">
           {[
             { icon: IconText, text: 'Press T to add a headline anytime.' },
-            { icon: IconSparkle, text: 'Select something → press A for Fade, Rise, Zoom…' },
+            { icon: IconKeyframe, text: 'Select something, then press A for Fade, Rise, Zoom...' },
             { icon: IconHelp, text: 'Click Guide in the top bar (or ?) for step-by-step recipes.' },
           ].map(({ icon: Icon, text }) => (
             <li key={text} className="flex items-start gap-2 text-[11.5px] text-[var(--color-ink-300)]">

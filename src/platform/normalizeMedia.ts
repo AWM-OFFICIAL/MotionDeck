@@ -86,7 +86,7 @@ export async function normalizeVideoBlob(
     }
   }
 
-  // 2) In-browser ffmpeg.wasm — works in web + Desktop without PATH
+  // 2) In-browser ffmpeg.wasm (works in web and Desktop without PATH)
   if (canUseFfmpegWasm()) {
     try {
       opts.onProgress?.('Loading in-app converter…', 0);

@@ -5,7 +5,7 @@
  * can be dropped in without touching the editor.
  *
  * `build` receives the user's existing footage and places it into the composition
- * rather than discarding it — applying a template to an existing recording is the
+ * rather than discarding it; applying a template to an existing recording is the
  * primary path through the product.
  */
 
@@ -474,7 +474,7 @@ const floatingAndroid: TemplateDefinition = {
   id: 'floating-android',
   name: 'Floating Android',
   category: 'appDemo',
-  description: 'Centred app screen with a soft floating shadow — ideal after Crop App Screen.',
+  description: 'Centred app screen with a soft floating shadow, suited for Crop App Screen.',
   canvas: L,
   aspectLabel: '16:9',
   duration: 10,
@@ -732,7 +732,7 @@ const fullscreenApp: TemplateDefinition = {
   id: 'fullscreen-app',
   name: 'Fullscreen App',
   category: 'quick',
-  description: 'App screen fills the composition — great for portrait exports.',
+  description: 'App screen fills the composition for portrait exports.',
   canvas: P,
   aspectLabel: '9:16',
   duration: 10,
@@ -1016,7 +1016,7 @@ const productLaunch: TemplateDefinition = {
   id: 'product-launch',
   name: 'Product Launch',
   category: 'showcase',
-  description: 'Logo, product, feature, CTA — a four-beat launch film.',
+  description: 'Logo, product, feature, and CTA: a four-beat launch film.',
   canvas: L,
   aspectLabel: '16:9',
   duration: 22,
@@ -1096,7 +1096,7 @@ const beforeAfter: TemplateDefinition = {
   id: 'before-after',
   name: 'Before / After',
   category: 'showcase',
-  description: 'Two side-by-side panels with labels — great for redesigns.',
+  description: 'Two side-by-side panels with labels for redesigns.',
   canvas: L,
   aspectLabel: '16:9',
   duration: 10,
@@ -1194,7 +1194,7 @@ const newFeature: TemplateDefinition = {
   id: 'new-feature',
   name: 'New Feature',
   category: 'showcase',
-  description: 'Badge, headline and your recording — the classic changelog clip.',
+  description: 'Badge, headline and your recording in a changelog clip.',
   canvas: L,
   aspectLabel: '16:9',
   duration: 11,

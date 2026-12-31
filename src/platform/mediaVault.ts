@@ -12,7 +12,7 @@ const DIR_NAME = 'media';
 let dirHandle: FileSystemDirectoryHandle | null = null;
 let opfsUnavailableReason: string | null = null;
 
-/** Fallback store — keeps the session working, but is not persistent. */
+/** Fallback store: keeps the session working, but is not persistent. */
 const memoryStore = new Map<string, Blob>();
 const urlCache = new Map<string, string>();
 
@@ -78,7 +78,7 @@ export async function deleteMedia(key: string): Promise<void> {
   }
 }
 
-/** Stable object URL per key — revoked explicitly, never leaked per render. */
+/** Stable object URL per key; revoked explicitly, never leaked per render. */
 export async function getMediaUrl(key: string): Promise<string | null> {
   const existing = urlCache.get(key);
   if (existing) return existing;

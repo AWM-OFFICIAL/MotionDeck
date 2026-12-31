@@ -1,5 +1,5 @@
 /**
- * Label detected tap interactions from the recording — never invents UI names.
+ * Label detected tap interactions from the recording without inventing UI names.
  *
  * Prefer Chromium Text Detection API on a patch around each tap. If unavailable
  * or empty, fall back to a descriptive crop-relative position (e.g. "Upper centre"),

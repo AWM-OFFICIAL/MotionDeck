@@ -100,7 +100,7 @@ export interface AutoFocusOptions {
 }
 
 /**
- * Turns recorded clicks into camera focus points — the "Focus on Click" feature.
+ * Turns recorded clicks into camera focus points (the "Focus on Click" feature).
  * Nearby clicks are merged so a burst of typing doesn't produce a strobing camera.
  */
 export function buildFocusPointsFromClicks(

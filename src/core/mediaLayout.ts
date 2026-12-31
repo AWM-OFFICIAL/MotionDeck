@@ -1,5 +1,5 @@
 /**
- * Shared media geometry — layout and draw must use the same source size, otherwise
+ * Shared media geometry: layout and draw must use the same source size, otherwise
  * a portrait recording is stretched into a 16:9 box (or the reverse).
  */
 

@@ -1,5 +1,5 @@
 /**
- * Command Palette (`Cmd+K` / `Ctrl+K`) — fast keyboard-driven access to every
+ * Command Palette (`Cmd+K` / `Ctrl+K`): fast keyboard-driven access to every
  * core MotionDeck studio action without hunting through menus.
  */
 
